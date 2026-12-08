@@ -184,18 +184,7 @@ To connect an Instagram account:
 - Voice features depend on browser support.
 - The project currently uses Meta Development Mode and may require additional review and configuration for broader public access.
 
----
 
-## Future Scope
-
-- Improved personalized reach prediction.
-- More advanced Reel performance intelligence.
-- Creator-focused content planning.
-- Audio discovery and recommendations.
-- Enhanced AI-powered growth strategies.
-- Production deployment and scalability improvements.
-
----
 
 ## Project Information
 
