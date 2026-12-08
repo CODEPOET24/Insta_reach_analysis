@@ -1,0 +1,51 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login · Instagram Insights</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'insights_app/css/calm_creator.css' %}">
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-card">
+      <div class="brand-block" style="padding:0;margin-bottom:20px;">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16l4-4 4 4 6-6"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">Creator Insights</div>
+          <div class="brand-sub">Instagram Analytics</div>
+        </div>
+      </div>
+
+      <h1>Sign in</h1>
+      <p class="muted" style="margin-top:6px;font-size:14px;">Sign in to your analytics account. Instagram is connected separately through Meta.</p>
+
+      {% if form.errors %}
+        <ul class="errorlist">
+          {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      <form method="post" class="auth-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary" style="width:100%;">Login</button>
+      </form>
+
+      <div style="margin-top:20px;font-size:14px;" class="muted">
+        Need an account? <a href="{% url 'signup' %}" style="font-weight:600;">Sign up</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

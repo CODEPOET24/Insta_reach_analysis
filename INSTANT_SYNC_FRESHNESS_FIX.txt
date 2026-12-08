@@ -1,0 +1,9 @@
+JARVIS / INSTAGRAM SYNC FRESHNESS FIX (v8.2.3)
+
+- The Home dashboard's Sync Instagram Data action performs a new, synchronous Instagram Graph API media fetch; it does not reuse the previous media snapshot.
+- Media pagination remains enabled, so the sync saves the complete set of media items returned by the API (up to the API's available/paginated results).
+- Each sync records the newest media timestamp returned by Instagram in sync_diagnostics.json.
+- After a manual sync, the dashboard success/warning message reports the media count and newest post timestamp returned by Instagram. This makes it possible to distinguish an app-side stale cache from a post Instagram has not exposed through the API yet.
+- The same freshly written private CSV/cache is consumed by the dashboard and JARVIS.
+
+Important limitation: the app can request the latest data immediately when Sync is clicked, but it cannot force Instagram's servers to publish a newly posted Reel to the Graph API instantly. If Instagram has not made the Reel available yet, the sync message will show an older newest-post timestamp. Retry sync after Instagram exposes the post. No fixed indexing delay is assumed.

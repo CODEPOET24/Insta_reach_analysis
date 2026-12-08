@@ -1,0 +1,55 @@
+
+# ==============================
+# SECRETS AND ENVIRONMENT
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# PYTHON
+# ==============================
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ==============================
+# DATABASES AND USER DATA
+# ==============================
+*.sqlite3
+*.sqlite3-journal
+*.db
+*.db-journal
+runtime_cache/
+media/
+
+# ==============================
+# CERTIFICATES AND PRIVATE KEYS
+# ==============================
+devcerts/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# ==============================
+# DJANGO GENERATED FILES
+# ==============================
+staticfiles/
+*.log
+
+# ==============================
+# IDE AND OPERATING SYSTEM
+# ==============================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ==============================
+# NODE
+# ==============================
+node_modules/

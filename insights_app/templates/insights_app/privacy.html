@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy · Instagram Insights</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'insights_app/css/calm_creator.css' %}">
+</head>
+<body>
+  <main class="container-max" style="max-width:840px;padding:40px 20px;">
+    <div class="card" style="display:grid;gap:18px;">
+      <h1>Privacy Policy</h1>
+      <p class="muted">This page is a project template and must be reviewed and replaced with your final legal/privacy text before public production use.</p>
+
+      <div>
+        <h2 style="margin-bottom:6px;">Instagram data</h2>
+        <p>The application connects an Instagram Professional account through Meta's official authorization flow. It does not ask the user for or store their Instagram password.</p>
+      </div>
+
+      <div>
+        <h2 style="margin-bottom:6px;">What the application processes</h2>
+        <p>The application may process the connected Instagram account identifier, username, media metadata, captions, hashtags, and Instagram insights exposed to the application by the permissions granted by the user.</p>
+      </div>
+
+      <div>
+        <h2 style="margin-bottom:6px;">Temporary analytics cache</h2>
+        <p>Downloaded analytics data is kept in a private per-user cache with an automatic expiry. The cache is not served as public static content. Logging out ends the application session and shortens the cache lifetime; it does not revoke the Meta authorization.</p>
+      </div>
+
+      <div>
+        <h2 style="margin-bottom:6px;">Deletion</h2>
+        <p>Users may disconnect Instagram from the application. Meta deauthorization and data-deletion callbacks are also supported. Temporary analytics cache and local connection credentials are deleted during those flows.</p>
+      </div>
+
+      <div>
+        <h2 style="margin-bottom:6px;">Before production</h2>
+        <p>Replace this template with your final privacy policy, contact information, retention periods, legal basis, data-subprocessor information, and a clear user data deletion process before submitting the application for production access.</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,7 @@
+v8.2.2 - Date-specific Reel analysis
+
+- The Growth Coach brief now includes compact, date-indexable records for every post in the latest synced CSV, not only the top Reel and top-ten Reel shortlist.
+- JARVIS recognizes "yesterday", explicit dates such as "4 December" and ISO dates, using INSTAGRAM_ANALYTICS_TIME_ZONE (Asia/Kolkata by default).
+- Date-specific Reel questions are answered directly from the matching synced post metrics, including reach, views when available, likes, comments, shares, saves, interactions, watch time and skip rate when available.
+- If the requested date is absent from the latest sync, JARVIS says so clearly and asks the user to run Instagram sync. It does not invent metrics.
+- Existing page design, routes, login, Instagram connection and user database are unchanged.

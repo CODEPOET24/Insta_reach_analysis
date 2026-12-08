@@ -1,0 +1,134 @@
+{% extends "insights_app/base_app.html" %}
+{% load static %}
+
+{% block title %}Setup &amp; Diagnostics · Instagram Insights{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Instagram Setup &amp; Diagnostics</h1>
+      <p class="muted" style="margin-top:6px;">Application-side Meta configuration and live metric compatibility. Stored tokens and secrets are never displayed.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn" href="{% url 'dashboard' %}">Back to dashboard</a>
+      <a class="btn btn-primary" href="{% url 'instagram_diagnostics' %}">Run live diagnostics</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h2 style="margin-bottom:16px;">Configuration</h2>
+    {% for item in configuration.settings %}
+      <div class="metric-row">
+        <strong>{{ item.name }}</strong>
+        {% if item.configured %}
+          <span class="badge badge-sage">Configured</span>
+        {% else %}
+          <span class="badge badge-coral">Missing</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="metric-row">
+      <strong>Required scopes</strong>
+      {% if configuration.missing_required_scopes %}
+        <span class="badge badge-coral">Missing: {{ configuration.missing_required_scopes|join:", " }}</span>
+      {% else %}
+        <span class="badge badge-sage">Present</span>
+      {% endif %}
+    </div>
+    <div class="metric-row">
+      <strong>Graph API version</strong>
+      <code>{{ configuration.graph_api_version }}</code>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h2 style="margin-bottom:8px;">Meta Callback URLs</h2>
+    <p class="muted" style="font-size:14px;margin-bottom:14px;">Copy these exact HTTPS URLs into the matching fields in the Meta developer dashboard for public deployment.</p>
+    <table class="data-table">
+      {% for label, url in configuration.callback_urls.items %}
+        <tr>
+          <th>{{ label }}</th>
+          <td><code>{{ url }}</code></td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if connection_report %}
+    <div class="card" style="margin-bottom:20px;">
+      <h2 style="margin-bottom:16px;">Connected Instagram Account</h2>
+      <div class="metric-row">
+        <strong>Account</strong>
+        <span>@{{ connection_report.instagram_username|default:connection_report.instagram_user_id }}</span>
+      </div>
+      <div class="metric-row">
+        <strong>Token status</strong>
+        {% if connection_report.token_valid %}
+          <span class="badge badge-sage">Valid</span>
+        {% else %}
+          <span class="badge badge-coral">Expired / Inactive</span>
+        {% endif %}
+      </div>
+      <div class="metric-row">
+        <strong>Last sync</strong>
+        <span>{{ connection_report.last_sync_at|default:"Never" }}</span>
+      </div>
+      <div class="metric-row">
+        <strong>Analytics cache</strong>
+        {% if connection_report.cache.fresh %}
+          <span class="badge badge-sage">Fresh</span>
+        {% else %}
+          <span class="badge badge-gold">Missing / Expired</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if connection_report.sync_metrics %}
+      <div class="card">
+        <h2 style="margin-bottom:8px;">Real-Account Metric Compatibility</h2>
+        <p class="muted" style="font-size:14px;margin-bottom:16px;">Recorded from your most recent Instagram synchronization.</p>
+
+        <h4 style="margin-bottom:8px;">Returned media metrics</h4>
+        <div class="chip-row" style="margin-top:0;margin-bottom:16px;">
+          {% for metric in connection_report.sync_metrics.returned_media_metrics %}
+            <span class="badge badge-teal">{{ metric }}</span>
+          {% empty %}
+            <span class="muted label-sm">None recorded</span>
+          {% endfor %}
+        </div>
+
+        <h4 style="margin-bottom:8px;">Unavailable media metrics</h4>
+        <div class="chip-row" style="margin-top:0;margin-bottom:16px;">
+          {% for metric in connection_report.sync_metrics.unavailable_media_metrics %}
+            <span class="badge badge-coral">{{ metric }}</span>
+          {% empty %}
+            <span class="badge badge-sage">None recorded</span>
+          {% endfor %}
+        </div>
+
+        <h4 style="margin-bottom:8px;">Returned account metrics</h4>
+        <div class="chip-row" style="margin-top:0;margin-bottom:16px;">
+          {% for metric in connection_report.sync_metrics.returned_account_metrics %}
+            <span class="badge badge-teal">{{ metric }}</span>
+          {% empty %}
+            <span class="muted label-sm">None recorded</span>
+          {% endfor %}
+        </div>
+
+        <h4 style="margin-bottom:8px;">Unavailable account metrics</h4>
+        <div class="chip-row" style="margin-top:0;">
+          {% for metric in connection_report.sync_metrics.unavailable_account_metrics %}
+            <span class="badge badge-coral">{{ metric }}</span>
+          {% empty %}
+            <span class="badge badge-sage">None recorded</span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="card">
+      <h2 style="margin-bottom:8px;">No Instagram Account Connected</h2>
+      <p class="muted">Once Meta credentials are configured, return to the dashboard and click <strong>Connect Instagram</strong>.</p>
+    </div>
+  {% endif %}
+{% endblock %}

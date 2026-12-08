@@ -1,0 +1,17 @@
+JARVIS voice interaction reliability update
+
+Only the existing Growth Coach page's inline JARVIS JavaScript was updated.
+The page layout, route, dashboard navigation, analytics calculations, database,
+Instagram connection flow, cache, and credentials are unchanged.
+
+Changes:
+- Orb click immediately opens the voice panel and displays a startup state.
+- More robust same-origin POST request and CSRF token fallback.
+- Visible errors for server/API, microphone, and speech playback failures.
+- Spoken briefing works even when speech recognition is unsupported; in that case
+  the page explains that Chrome is needed for voice input.
+- Voice selection is refreshed at playback time to account for browsers that
+  load available voices asynchronously.
+- Listening restarts after the assistant finishes speaking, where supported.
+
+Voice quality and available female voices depend on the user's browser and OS.

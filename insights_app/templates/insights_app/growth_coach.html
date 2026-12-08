@@ -1,0 +1,1592 @@
+{% extends "insights_app/base_app.html" %}
+{% load static %}
+
+{% block title %}AI Growth Coach · Instagram Insights{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>AI Growth Coach</h1>
+      <div class="page-header-meta">
+        {% if instagram_connection %}
+          <span class="badge badge-sage">@{{ instagram_connection.instagram_username|default:instagram_connection.instagram_user_id }}</span>
+        {% endif %}
+        {% if brief %}
+          <span class="badge badge-lavender">{{ brief.sample_size }} posts analyzed</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="page-actions">
+      <a class="btn" href="{% url 'dashboard' %}">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        <span>Back to Dashboard</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Hero with Owl Voice Assistant -->
+  <section class="coach-hero">
+    <div class="coach-hero-text">
+      <div class="coach-eyebrow">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        <span>Personal Growth Assistant</span>
+      </div>
+      <h2>{{ time_greeting }}, {{ display_name }}.</h2>
+      <p class="coach-hero-sub">Review your latest account signals, plan your Instagram week, and match playable audio to your Reels. Click Owl on the right for a spoken brief.</p>
+    </div>
+
+    <div class="owl-area">
+      <button id="owlMascotBtn" class="owl-btn is-idle" type="button" aria-label="Talk to Owl voice assistant" title="Talk to Owl">
+        {% include "insights_app/partials/owl_mascot.html" %}
+      </button>
+      <div class="owl-caption" id="owlOrbLabel">Tap Owl to speak</div>
+      <div class="voice-panel" id="owlPanel" aria-live="polite">
+        <div class="voice-status" id="owlStatus">Standby · Analytics loaded</div>
+        <div class="voice-transcript" id="owlTranscript">Tap Owl to hear your greeting and get a quick brief on your recent Reel.</div>
+        <div class="voice-controls">
+          {% if coach_ready and brief %}
+            <button type="button" class="btn btn-sm btn-primary" id="owlRecentPostBtn">Recent post brief</button>
+            <button type="button" class="btn btn-sm btn-primary" id="owlRecentBtn">Recent Reel brief</button>
+            <button type="button" class="btn btn-sm btn-lavender" id="owlFullBtn">Complete account analysis</button>
+            <button type="button" class="btn btn-sm" id="owlRepeat">Repeat</button>
+            <button type="button" class="btn btn-sm btn-destructive" id="owlStop">Stop voice</button>
+          {% endif %}
+        </div>
+        <p class="voice-hint">Allow microphone access when prompted to speak naturally with Owl.</p>
+      </div>
+    </div>
+  </section>
+
+  {% if coach_error %}
+    <div class="alert alert-gold" style="margin-top:20px;">{{ coach_error }}</div>
+  {% elif coach_ready and brief %}
+    {% if coach_status %}
+      <div class="alert alert-sage" style="margin-top:20px;">{{ coach_status }}</div>
+    {% endif %}
+
+    <!-- Account at a glance -->
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Account at a Glance</h2>
+        <span class="badge badge-teal">{{ brief.sample_size }} posts analyzed</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Total post reach</span></div>
+          <div class="kpi-value">{{ brief.total_reach }}</div>
+          <div class="kpi-sub">Across synced posts</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Average reach</span></div>
+          <div class="kpi-value">{{ brief.avg_reach }}</div>
+          <div class="kpi-sub">Per post · {{ brief.reach_label }}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Interactions / post</span></div>
+          <div class="kpi-value">{{ brief.avg_engagement }}</div>
+          <div class="kpi-sub">Likes, comments, shares, saves</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Engagement rate</span></div>
+          <div class="kpi-value" style="font-size:19px;">{{ brief.engagement_rate }}</div>
+          <div class="kpi-sub">Interactions relative to reach</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Standout content (5 highlight cards with small previews) -->
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Standout Content</h2>
+        <span class="badge badge-sage">Top performers by signal</span>
+      </div>
+      <div class="standout-grid">
+        {% for card in brief.standout_cards %}
+          <article class="standout-card">
+            <div class="standout-card-head">
+              <span class="badge badge-teal">{{ card.title }}</span>
+              <span class="badge">{{ card.friendly_type }}</span>
+            </div>
+
+            <div class="standout-preview">
+              {% if card.available and card.embed_url %}
+                <iframe class="standout-iframe" src="{{ card.embed_url }}" title="{{ card.title }} preview" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+              {% elif card.available and card.permalink %}
+                <div style="padding:16px;text-align:center;" class="label-sm">
+                  Preview available on Instagram.
+                  <div style="margin-top:8px;"><a class="btn btn-sm" href="{{ card.permalink }}" target="_blank" rel="noopener">Open ↗</a></div>
+                </div>
+              {% else %}
+                <div style="padding:16px;text-align:center;" class="label-sm">{{ card.secondary_text }}</div>
+              {% endif %}
+            </div>
+
+            <div>
+              <div class="standout-metric-val">{{ card.primary_value }}</div>
+              <div class="label-sm">{{ card.primary_label }}</div>
+              <div class="label-sm" style="margin-top:3px;">{{ card.secondary_text }}</div>
+            </div>
+
+            {% if card.caption %}
+              <p class="muted" style="font-size:12.5px;line-height:1.45;">{{ card.caption|truncatechars:85 }}</p>
+            {% endif %}
+            {% if card.note %}
+              <p class="label-sm" style="color:var(--accent-gold-deep);">{{ card.note }}</p>
+            {% endif %}
+
+            <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;">
+              <span class="label-sm">{{ card.timestamp|slice:":10"|default:"—" }}</span>
+              {% if card.permalink %}
+                <a class="label-sm" href="{{ card.permalink }}" target="_blank" rel="noopener">Instagram ↗</a>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Deep Reel Intelligence -->
+    {% if brief.deep_items and brief.default_deep_item %}
+      <section class="section-block" id="deepIntelligenceSection">
+        <div class="section-head">
+          <h2>Deep Reel Intelligence</h2>
+          <span class="badge badge-teal">{{ brief.reel_count }} Reels · {{ brief.sample_size }} total posts</span>
+        </div>
+        <div class="card">
+          <div class="deep-toolbar">
+            <label for="deepContentSelect" class="label-sm" style="font-weight:700;color:var(--text-charcoal);">Select any content to analyze:</label>
+            <select id="deepContentSelect" class="input deep-select" aria-label="Select content for deep analysis">
+              {% for item in brief.deep_items %}
+                <option value="{{ forloop.counter0 }}" {% if forloop.first %}selected{% endif %}>{{ item.select_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="two-col">
+            <div class="media-frame" id="deepMediaFrame">
+              {% if brief.default_deep_item.embed_url %}
+                <iframe class="reel-player" id="deepEmbedFrame" src="{{ brief.default_deep_item.embed_url }}" title="Selected Instagram content player" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+              {% elif brief.default_deep_item.permalink %}
+                <div style="padding:28px;text-align:center;" class="muted">
+                  Open the original post to play it.
+                  <div style="margin-top:10px;"><a class="btn btn-sm" href="{{ brief.default_deep_item.permalink }}" target="_blank" rel="noopener">Play on Instagram ↗</a></div>
+                </div>
+              {% else %}
+                <div style="padding:28px;text-align:center;" class="muted">No playable Instagram link is available.</div>
+              {% endif %}
+            </div>
+
+            <div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <span id="deepBadge" class="badge {% if brief.default_deep_item.is_star %}badge-gold{% else %}badge-teal{% endif %}">
+                  {% if brief.default_deep_item.is_star %}★ Star Performer{% else %}{{ brief.default_deep_item.performance_label }}{% endif %}
+                </span>
+                <span id="deepScoreBadge" class="badge badge-lavender">Score {{ brief.default_deep_item.performance_score|floatformat:0 }} / 100</span>
+                <span id="deepDateBadge" class="badge">{{ brief.default_deep_item.timestamp|default:"—" }}</span>
+              </div>
+
+              <h3 id="deepTitle" style="font-size:20px;margin:12px 0 6px;">{{ brief.default_deep_item.performance_label }}</h3>
+              <p id="deepCaption" class="muted" style="font-size:14px;">{{ brief.default_deep_item.caption|default:"No caption available." }}</p>
+
+              <div id="deepJustification" class="alert alert-sage" style="margin-top:12px;margin-bottom:12px;padding:10px 14px;font-size:13px;">
+                {{ brief.default_deep_item.star_justification }}
+              </div>
+
+              <div id="deepMetrics" class="chip-row">
+                <span class="badge">{{ brief.default_deep_item.reach }} reach</span>
+                {% if brief.default_deep_item.views != None %}<span class="badge">{{ brief.default_deep_item.views }} views</span>{% endif %}
+                <span class="badge">{{ brief.default_deep_item.likes }} likes</span>
+                <span class="badge">{{ brief.default_deep_item.comments }} comments</span>
+                <span class="badge">{{ brief.default_deep_item.shares }} shares</span>
+                <span class="badge">{{ brief.default_deep_item.saves }} saves</span>
+                <span class="badge badge-teal">{{ brief.default_deep_item.engagement_rate_pct }}% interaction rate</span>
+                {% if brief.default_deep_item.reach_multiple %}<span class="badge badge-sage">{{ brief.default_deep_item.reach_multiple }}× avg reach</span>{% endif %}
+                {% if brief.default_deep_item.avg_watch_time_display %}<span class="badge badge-teal">Avg watch · {{ brief.default_deep_item.avg_watch_time_display }}</span>{% endif %}
+                {% if brief.default_deep_item.total_watch_time_display %}<span class="badge">Total watch · {{ brief.default_deep_item.total_watch_time_display }}</span>{% endif %}
+                {% if brief.default_deep_item.skip_rate_pct != None %}
+                  <span class="badge badge-coral">3s skip · {{ brief.default_deep_item.skip_rate_pct }}%</span>
+                  <span class="badge badge-sage">3s hold · {{ brief.default_deep_item.three_second_hold_pct }}%</span>
+                {% endif %}
+              </div>
+
+              <div id="deepLinkWrap" style="margin-top:14px;">
+                {% if brief.default_deep_item.permalink %}
+                  <a id="deepLink" class="btn btn-sm" href="{{ brief.default_deep_item.permalink }}" target="_blank" rel="noopener">View on Instagram ↗</a>
+                {% endif %}
+              </div>
+
+              <div style="border-top:1px solid var(--border-soft);margin-top:18px;padding-top:14px;">
+                <h4 style="margin-bottom:8px;">Performance &amp; Attention Breakdown</h4>
+                <ul id="deepSignals" style="margin:0;padding-left:18px;color:var(--text-muted);font-size:13.5px;display:grid;gap:6px;">
+                  {% for signal in brief.default_deep_item.attention_signals %}
+                    <li>{{ signal }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col" style="margin-top:18px;">
+            <div class="stat-tile">
+              <strong style="display:block;font-size:14px;margin-bottom:4px;">Audio Classification</strong>
+              <span id="deepAudioText">
+                {% if brief.default_deep_item.audio_type == "MUSIC" %}
+                  Catalog music (track title/artist is not exposed by Instagram Login).
+                {% elif brief.default_deep_item.audio_type == "ORIGINAL_SOUND" %}
+                  Original sound (track title/artist is not supplied).
+                {% else %}
+                  Audio classification was not returned for this content.
+                {% endif %}
+              </span>
+            </div>
+            <div class="stat-tile" id="deepRetentionBox">
+              <strong style="display:block;font-size:14px;margin-bottom:4px;">Opening Hook Retention</strong>
+              <div id="deepRetentionBody">
+                {% if brief.default_deep_item.skip_rate_pct != None %}
+                  <span>First-3-second skip rate: {{ brief.default_deep_item.skip_rate_pct }}% · Estimated 3s hold: {{ brief.default_deep_item.three_second_hold_pct }}%.</span>
+                  <div class="retention-track"><div class="retention-fill" style="width:{{ brief.default_deep_item.three_second_hold_pct }}%"></div></div>
+                  <span>Opening 3-second hold signal (full retention curve is not exposed).</span>
+                {% else %}
+                  <span>Skip-rate metric was unavailable for this content; watch time and interaction depth are shown above where returned.</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {{ brief.deep_items|json_script:"deepContentSeed" }}
+      </section>
+    {% endif %}
+
+    <!-- What is working -->
+    <section class="section-block">
+      <div class="section-head">
+        <h2>What Is Working</h2>
+        <span class="badge badge-teal">Observed patterns</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="card card-compact">
+          <h3 style="margin-bottom:12px;">Content formats</h3>
+          {% for item in brief.formats %}
+            <div class="bar-row">
+              <span>{{ item.name }}</span>
+              <div class="bar-track"><i class="bar-fill" style="width:{% widthratio item.avg_reach brief.avg_reach 100 %}%"></i></div>
+              <strong>{{ item.avg_reach }}</strong>
+            </div>
+          {% empty %}
+            <p class="muted">No format data available.</p>
+          {% endfor %}
+        </div>
+        <div class="card card-compact">
+          <h3 style="margin-bottom:12px;">Best observed days</h3>
+          {% for item in brief.best_days %}
+            <div class="metric-row">
+              <span>{{ item.label }} <small class="muted">({{ item.posts }} posts)</small></span>
+              <strong>{{ item.avg_reach }}</strong>
+            </div>
+          {% empty %}
+            <p class="muted">Not enough timestamped posts.</p>
+          {% endfor %}
+        </div>
+        <div class="card card-compact">
+          <h3 style="margin-bottom:12px;">Best observed hours</h3>
+          {% for item in brief.best_hours %}
+            <div class="metric-row">
+              <span>{{ item.label }} <small class="muted">({{ item.posts }} posts)</small></span>
+              <strong>{{ item.avg_reach }}</strong>
+            </div>
+          {% empty %}
+            <p class="muted">Not enough timestamped posts.</p>
+          {% endfor %}
+        </div>
+        <div class="card card-compact">
+          <h3 style="margin-bottom:12px;">Hashtag signals</h3>
+          {% for item in brief.hashtags %}
+            <div class="metric-row">
+              <span>{{ item.tag }} <small class="muted">({{ item.posts }} posts)</small></span>
+              <strong>{{ item.avg_reach }}</strong>
+            </div>
+          {% empty %}
+            <p class="muted">No hashtag data found.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Next moves -->
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Your Next Moves</h2>
+        <span class="badge badge-sage">Action plan</span>
+      </div>
+      <div class="card">
+        <ol style="margin:0;padding-left:20px;display:grid;gap:10px;font-size:14.5px;">
+          {% for action in brief.actions %}
+            <li>{{ action }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+
+    <!-- Strategy Studio -->
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Weekly Growth Strategy</h2>
+        <span class="badge badge-lavender">Growth Coach</span>
+      </div>
+      <div class="card-lavender">
+        <p style="margin-bottom:14px;color:var(--text-charcoal);font-size:14.5px;">Generate a tailored 7-day strategy, hook ideas, and measurable experiments from your synced Instagram account.</p>
+        <form method="post">{% csrf_token %}
+          <button class="btn btn-primary" type="submit">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+            <span>Generate Growth Strategy</span>
+          </button>
+        </form>
+        {% if using_ai %}
+          <div class="ai-strategy-output">{{ ai_coaching }}</div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Music & Audio Intelligence (Lavender Accent) -->
+  <section class="section-block" id="audioIntelligenceSection">
+    <div class="section-head">
+      <h2>Music &amp; Audio Discovery</h2>
+      <span class="badge badge-lavender">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+        <span>Playable Reel Audio</span>
+      </span>
+    </div>
+
+    <div class="audio-studio">
+      <p class="muted" style="font-size:14px;">Upload your Reel video or describe your content to get 3–4 matched playable audio previews, or explore current public chart tracks.</p>
+
+      {% if coach_ready and brief and brief.audio_performance %}
+        <div class="kpi-grid" style="margin-top:16px;">
+          {% for item in brief.audio_performance %}
+            <div class="stat-tile">
+              <strong style="display:block;color:var(--accent-teal-deep);margin-bottom:6px;">{% if item.audio_type == "ORIGINAL_SOUND" %}Original sound{% else %}Music{% endif %}</strong>
+              <div class="label-sm">{{ item.posts }} synced post{{ item.posts|pluralize }}</div>
+              <div class="label-sm">Average reach: {{ item.avg_reach }}</div>
+              <div class="label-sm">Average interactions: {{ item.avg_interactions }}</div>
+              {% if item.avg_watch_time_ms != None %}<div class="label-sm">Average watch time: {{ item.avg_watch_time_ms|floatformat:0 }} ms</div>{% endif %}
+              {% if item.avg_skip_rate_pct != None %}<div class="label-sm">Average 3s skip rate: {{ item.avg_skip_rate_pct }}%</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="audio-tabs" role="tablist" aria-label="Audio Discovery Modes">
+        <button type="button" class="audio-tab active" data-audio-tab="recommend" role="tab" aria-selected="true">Match Audio to My Reel</button>
+        <button type="button" class="audio-tab" data-audio-tab="trending" role="tab" aria-selected="false">Public Chart &amp; Creator Tracks</button>
+      </div>
+
+      <div id="audioPanelRecommend" class="audio-panel active">
+        <div id="reelDropZone" class="reel-upload-box">
+          <div>
+            <strong style="display:block;font-size:14px;">Upload your Reel video (optional)</strong>
+            <span class="label-sm">Measures pacing, motion, brightness, and duration locally in your browser.</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="reelVideoInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" style="display:none">
+            <button type="button" class="btn btn-sm" id="reelPickBtn">Choose Reel video</button>
+            <button type="button" class="btn btn-sm btn-destructive" id="reelClearBtn" style="display:none">Clear</button>
+          </div>
+        </div>
+
+        <div id="reelPreviewWrap" class="reel-preview-wrap">
+          <video id="reelLocalPreview" controls muted playsinline></video>
+          <div>
+            <strong id="reelFileName" style="display:block;font-size:14px;">Selected Reel</strong>
+            <p id="reelAnalysisState" class="label-sm" style="margin-top:4px;">Analyzing video pacing and tone...</p>
+            <div id="reelSignalChips" class="chip-row" style="margin-top:8px;"></div>
+            <p class="label-sm" style="margin-top:8px;">Click <strong>Preview with my Reel</strong> on any suggested track to play your muted Reel in sync with the audio.</p>
+          </div>
+        </div>
+
+        <form id="growthAudioForm" class="audio-form">
+          {% csrf_token %}
+          <input class="input" id="growthAudioTopic" type="text" maxlength="240" placeholder="Describe your Reel (optional if video uploaded): e.g. sunset coffee, gym PR, skincare tips">
+          <select class="input" id="growthAudioMood" aria-label="Mood">
+            <option value="auto" selected>Auto-detect mood</option>
+            <option value="Motivational">Motivational</option>
+            <option value="Cinematic">Cinematic</option>
+            <option value="Funny and playful">Funny and playful</option>
+            <option value="Emotional">Emotional</option>
+            <option value="Calm and aesthetic">Calm and aesthetic</option>
+            <option value="Educational and energetic">Educational and energetic</option>
+            <option value="Party and dance">Party and dance</option>
+          </select>
+          <select class="input" id="growthAudioRegion" aria-label="Region">
+            <option value="in" selected>India charts</option>
+            <option value="us">US charts</option>
+            <option value="gb">UK charts</option>
+            <option value="ca">Canada charts</option>
+            <option value="au">Australia charts</option>
+            <option value="global">Global blend</option>
+          </select>
+          <select class="input" id="growthAudioSource" aria-label="Catalog source">
+            <option value="all" selected>Chart + Creator Previews</option>
+            <option value="royalty_free">Royalty-Free / Open Licensed</option>
+          </select>
+          <button class="btn btn-primary" id="growthAudioSubmit" type="submit">Suggest 3–4 Playable Audio Tracks</button>
+        </form>
+
+        <div id="growthAudioProfileChips" class="chip-row"></div>
+        <div id="growthAudioStatus" class="label-sm" style="margin-top:12px;" role="status" aria-live="polite"></div>
+        <div id="growthAudioTracks" class="audio-track-grid" aria-live="polite"></div>
+      </div>
+
+      <div id="audioPanelTrending" class="audio-panel">
+        <div class="trending-controls">
+          <select class="input" id="trendingRegion" aria-label="Trending region">
+            <option value="in" selected>India</option>
+            <option value="us">United States</option>
+            <option value="gb">United Kingdom</option>
+            <option value="ca">Canada</option>
+            <option value="au">Australia</option>
+            <option value="global">Global Blend</option>
+          </select>
+          <select class="input" id="trendingCategory" aria-label="Trending category">
+            <option value="all" selected>All Public Charts</option>
+            <option value="pop">Pop &amp; Viral</option>
+            <option value="hiphop">Hip-Hop &amp; Rap</option>
+            <option value="electronic">Electronic &amp; Dance</option>
+            <option value="chill">Chill &amp; Aesthetic</option>
+            <option value="workout">Workout &amp; Hype</option>
+            <option value="royalty_free">Royalty-Free / Open Licensed</option>
+          </select>
+          <button type="button" id="trendingLoadBtn" class="btn btn-primary">Load Playable Tracks</button>
+        </div>
+        <div id="trendingAudioStatus" class="label-sm" style="margin-top:12px;" role="status" aria-live="polite"></div>
+        <div id="trendingAudioTracks" class="audio-track-grid" aria-live="polite"></div>
+      </div>
+
+      <p class="label-sm" style="margin-top:14px;">Previews come from public music catalogs (Apple Music, Deezer, Audius, and Internet Archive). Check licensing and Instagram's in-app audio picker before commercial publishing.</p>
+    </div>
+  </section>
+
+  <!-- Creator Content Calendar -->
+  {% if creator_calendar %}
+    <section class="section-block" id="creatorCalendarSection">
+      <div class="section-head">
+        <h2>Creator Content Calendar</h2>
+        <span class="badge badge-teal">
+          <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+          <span>Instagram Weekly Planner</span>
+        </span>
+      </div>
+
+      <div class="cal-kpis">
+        <div class="cal-kpi">
+          <div><small>Posted This Week</small><strong id="calKpiPosted">{{ creator_calendar.summary.posted }} / {{ creator_calendar.summary.total }}</strong><span class="cal-kpi-sub">Past days &amp; synced posts</span></div>
+          <div class="cal-kpi-icon">
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+        </div>
+        <div class="cal-kpi">
+          <div><small>Today's Content</small><strong id="calKpiToday" style="font-size:16px;">{{ creator_calendar.summary.today_focus }}</strong><span class="cal-kpi-sub" id="calKpiTodayStatus">{{ creator_calendar.summary.today_status|default:"Active week" }}</span></div>
+          <div class="cal-kpi-icon">
+            <svg class="lucide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+        </div>
+        <div class="cal-kpi">
+          <div><small>Upcoming Days</small><strong id="calKpiUpcoming">{{ creator_calendar.summary.upcoming }}</strong><span class="cal-kpi-sub">Planned ahead</span></div>
+          <div class="cal-kpi-icon">
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+          </div>
+        </div>
+        <div class="cal-kpi">
+          <div><small>Suggested Window</small><strong id="calKpiWindow">{{ creator_calendar.summary.best_window }}</strong><span class="cal-kpi-sub">Top format: {{ creator_calendar.summary.top_format }}</span></div>
+          <div class="cal-kpi-icon">
+            <svg class="lucide" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="cal-shell">
+        <div class="cal-panel">
+          <div class="cal-toolbar">
+            <div class="cal-nav">
+              <button type="button" class="btn btn-sm" id="calPrevWeek" aria-label="Previous week">‹</button>
+              <span class="cal-range" id="calRangeLabel">{{ creator_calendar.range_label }}</span>
+              <button type="button" class="btn btn-sm" id="calNextWeek" aria-label="Next week">›</button>
+              <button type="button" class="btn btn-sm" id="calTodayBtn">Today</button>
+            </div>
+            <div>
+              <select class="input" id="calFormatFilter" aria-label="Filter Instagram format" style="width:auto;">
+                <option value="all" selected>All Instagram Formats</option>
+                <option value="reel">Reels Only</option>
+                <option value="carousel">Carousels Only</option>
+                <option value="post">Single Posts Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="calGrid" class="cal-grid" aria-live="polite"></div>
+          <p class="label-sm" id="calStatusNote" style="margin-top:12px;">Past days default to <strong>Posted</strong>, today defaults to <strong>Pending</strong> until posted/synced, and future days stay <strong>Upcoming</strong>. Click a status badge to toggle or Edit to customize.</p>
+        </div>
+
+        <aside class="cal-side" aria-label="Weekly Planner Assistant">
+          <h3 style="display:flex;align-items:center;gap:8px;">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+            <span>Weekly Planner</span>
+          </h3>
+          <div class="cal-side-box">
+            <strong style="display:block;color:var(--accent-teal-deep);margin-bottom:4px;" id="calSideTodayTitle">Today's Shoot Plan</strong>
+            <div id="calSideTodayIdea">{{ creator_calendar.summary.today_title }} — {{ creator_calendar.summary.today_idea }}</div>
+          </div>
+          <div class="cal-side-box">
+            <strong style="display:block;margin-bottom:4px;">Daily Instagram Mix</strong>
+            <span class="muted">Rotates Hook Reels, Saveable Carousels, BTS Reels, Value Posts, Tutorial Reels, Interactive Carousels, and Recap Reels around <em>{{ creator_calendar.summary.niche_topic }}</em>.</span>
+          </div>
+          <button type="button" id="calRefreshIdeasBtn" class="btn btn-primary">Refresh Week Ideas</button>
+          <button type="button" id="calMatchAudioBtn" class="btn btn-lavender">Match Audio for Today's Reel</button>
+        </aside>
+      </div>
+    </section>
+
+    <div id="calEditModal" class="cal-modal" role="dialog" aria-modal="true" aria-labelledby="calModalTitle">
+      <form id="calEditForm" class="cal-modal-card">
+        {% csrf_token %}
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 id="calModalTitle">Edit Day Plan</h3>
+          <button type="button" class="btn btn-sm" id="calModalClose">Close</button>
+        </div>
+        <input type="hidden" id="calEditDate">
+        <label>Instagram Content Type
+          <select class="input" id="calEditFormat">
+            <option value="Hook Reel">Hook Reel</option>
+            <option value="Saveable Carousel">Saveable Carousel</option>
+            <option value="BTS / Story Reel">BTS / Story Reel</option>
+            <option value="Value Post">Value Post</option>
+            <option value="Tutorial / Demo Reel">Tutorial / Demo Reel</option>
+            <option value="Interactive Carousel">Interactive Carousel</option>
+            <option value="Recap / Vibe Reel">Recap / Vibe Reel</option>
+          </select>
+        </label>
+        <label>Short Content Title
+          <input class="input" type="text" id="calEditTitle" maxlength="80" required>
+        </label>
+        <label>Concise Prep Idea
+          <textarea class="input" id="calEditIdea" rows="3" maxlength="180" required></textarea>
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <label>Suggested Time
+            <input class="input" type="text" id="calEditTime" maxlength="20" placeholder="06:00 PM">
+          </label>
+          <label>Status
+            <select class="input" id="calEditStatus">
+              <option value="auto">Automatic (by date)</option>
+              <option value="pending">Pending</option>
+              <option value="posted">Posted</option>
+              <option value="upcoming">Upcoming</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+          <button type="button" class="btn btn-sm" id="calEditResetBtn">Reset Day</button>
+          <button type="submit" class="btn btn-sm btn-primary">Save Day</button>
+        </div>
+      </form>
+    </div>
+    {{ creator_calendar|json_script:"creatorCalendarSeed" }}
+  {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(()=>{
+  const form=document.getElementById('growthAudioForm');
+  if(!form)return;
+  const topic=document.getElementById('growthAudioTopic');
+  const mood=document.getElementById('growthAudioMood');
+  const region=document.getElementById('growthAudioRegion');
+  const sourceMode=document.getElementById('growthAudioSource');
+  const button=document.getElementById('growthAudioSubmit');
+  const status=document.getElementById('growthAudioStatus');
+  const tracksBox=document.getElementById('growthAudioTracks');
+  const profileChips=document.getElementById('growthAudioProfileChips');
+
+  const dropZone=document.getElementById('reelDropZone');
+  const videoInput=document.getElementById('reelVideoInput');
+  const pickBtn=document.getElementById('reelPickBtn');
+  const clearBtn=document.getElementById('reelClearBtn');
+  const previewWrap=document.getElementById('reelPreviewWrap');
+  const previewVideo=document.getElementById('reelLocalPreview');
+  const fileNameEl=document.getElementById('reelFileName');
+  const analysisStateEl=document.getElementById('reelAnalysisState');
+  const signalChipsEl=document.getElementById('reelSignalChips');
+
+  const trendingRegion=document.getElementById('trendingRegion');
+  const trendingCategory=document.getElementById('trendingCategory');
+  const trendingLoadBtn=document.getElementById('trendingLoadBtn');
+  const trendingStatus=document.getElementById('trendingAudioStatus');
+  const trendingTracks=document.getElementById('trendingAudioTracks');
+
+  const recommendEndpoint="{% url 'growth_coach_audio_recommend' %}";
+  const trendingEndpoint="{% url 'growth_coach_audio_trending' %}";
+  const csrf=form.querySelector('input[name="csrfmiddlewaretoken"]').value;
+
+  let currentVideoFeatures=null;
+  let currentObjectUrl='';
+  let trendingLoadedOnce=false;
+
+  document.querySelectorAll('[data-audio-tab]').forEach(tabBtn=>{
+    tabBtn.addEventListener('click',()=>{
+      const target=tabBtn.dataset.audioTab;
+      document.querySelectorAll('[data-audio-tab]').forEach(b=>{
+        const isOn=b.dataset.audioTab===target;
+        b.classList.toggle('active',isOn);
+        b.setAttribute('aria-selected',isOn?'true':'false');
+      });
+      document.getElementById('audioPanelRecommend').classList.toggle('active',target==='recommend');
+      document.getElementById('audioPanelTrending').classList.toggle('active',target==='trending');
+      if(target==='trending'&&!trendingLoadedOnce){
+        trendingLoadedOnce=true;
+        loadTrending();
+      }
+    });
+  });
+
+  function addText(parent,tag,className,text){
+    const node=document.createElement(tag);if(className)node.className=className;node.textContent=text;parent.appendChild(node);return node;
+  }
+  function pauseOtherAudio(activeAudio){
+    document.querySelectorAll('.audio-track audio').forEach(el=>{
+      if(el!==activeAudio&&!el.paused)el.pause();
+    });
+  }
+  function addHookButton(parent,audio,start,end,label,statusEl){
+    const btn=document.createElement('button');btn.type='button';btn.className='btn btn-sm';btn.textContent=label;
+    btn.addEventListener('click',()=>{
+      pauseOtherAudio(audio);
+      audio.pause();
+      try{audio.currentTime=start;}catch(_){}
+      audio.dataset.hookEnd=String(end);
+      audio.play().catch(()=>{statusEl.textContent='Could not start preview automatically. Press play on the audio bar or open the track link.';});
+    });
+    parent.appendChild(btn);
+  }
+  function addReelSyncButton(parent,audio,statusEl){
+    if(!currentObjectUrl)return;
+    const btn=document.createElement('button');btn.type='button';btn.className='btn btn-sm btn-lavender';btn.textContent='Preview with my Reel';
+    btn.addEventListener('click',()=>{
+      pauseOtherAudio(audio);
+      audio.pause();
+      try{audio.currentTime=0;}catch(_){}
+      const reelDur=currentVideoFeatures&&currentVideoFeatures.duration_seconds?Number(currentVideoFeatures.duration_seconds):15;
+      audio.dataset.hookEnd=String(Math.min(30,Math.max(5,reelDur)));
+      previewVideo.muted=true;
+      try{previewVideo.currentTime=0;}catch(_){}
+      previewVideo.play().catch(()=>{});
+      audio.play().catch(()=>{statusEl.textContent='Press play on the audio player to sync with your Reel.';});
+      previewWrap.scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+    parent.appendChild(btn);
+  }
+
+  function renderTrackCards(container,tracks,statusEl,options={}){
+    container.replaceChildren();
+    tracks.forEach(track=>{
+      const card=document.createElement('article');card.className='audio-track';
+      const head=document.createElement('div');head.className='audio-track-head';
+      if(track.artwork_url){
+        const img=document.createElement('img');img.className='audio-art';img.src=track.artwork_url;img.alt='';img.loading='lazy';
+        head.appendChild(img);
+      }else{
+        addText(head,'div','audio-art-fallback','♪');
+      }
+      const meta=document.createElement('div');meta.style.minWidth='0';
+      addText(meta,'h3','',track.title||'Untitled audio');
+      addText(meta,'p','audio-artist',track.artist||track.creator||'Unknown artist');
+      head.appendChild(meta);
+      card.appendChild(head);
+
+      const badges=document.createElement('div');badges.className='audio-badges';
+      if(options.showMatch&&track.match_score){
+        addText(badges,'span','badge badge-sage',track.match_score+'% match');
+      }
+      if(track.chart_rank){
+        addText(badges,'span','badge badge-lavender','#'+track.chart_rank+' Chart');
+      }
+      if(track.source_name){
+        addText(badges,'span','badge',track.source_name);
+      }
+      if(track.bpm){
+        addText(badges,'span','badge badge-teal',Math.round(track.bpm)+' BPM');
+      }
+      (track.match_reasons||[]).forEach(reason=>{
+        if(String(reason).includes('BPM')&&track.bpm)return;
+        if(String(reason).startsWith('Chart #')&&track.chart_rank)return;
+        addText(badges,'span','badge',reason);
+      });
+      card.appendChild(badges);
+
+      const audio=document.createElement('audio');
+      audio.controls=true;audio.preload='none';audio.src=track.audio_url;
+      audio.setAttribute('aria-label','Listen to '+(track.title||'audio track'));
+      audio.addEventListener('play',()=>pauseOtherAudio(audio));
+      audio.addEventListener('timeupdate',()=>{
+        const stopAt=Number(audio.dataset.hookEnd||0);
+        if(stopAt&&audio.currentTime>=stopAt){audio.pause();audio.dataset.hookEnd='';}
+      });
+      card.appendChild(audio);
+
+      const hooks=document.createElement('div');hooks.className='audio-hooks';
+      const hookEnd=Number(track.recommended_hook_seconds||15);
+      addHookButton(hooks,audio,0,hookEnd,'Intro 0–'+hookEnd+'s',statusEl);
+      if(!track.duration_seconds||Number(track.duration_seconds)>=22){
+        addHookButton(hooks,audio,14,29,'Mid 14–29s',statusEl);
+      }
+      addReelSyncButton(hooks,audio,statusEl);
+      card.appendChild(hooks);
+
+      addText(card,'p','audio-license',(track.preview_label?track.preview_label+' · ':'')+(track.license||''));
+      if(track.source_url){
+        const link=document.createElement('a');link.href=track.source_url;link.target='_blank';link.rel='noopener';
+        link.textContent='Open track details ↗';link.className='label-sm';
+        card.appendChild(link);
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function renderProfileChips(profile){
+    profileChips.replaceChildren();
+    if(!profile)return;
+    const items=[
+      'Mood: '+profile.detected_mood,
+      'Target tempo: ~'+Math.round(profile.target_bpm||110)+' BPM',
+      'Pace: '+(profile.pace_label||'Balanced'),
+    ];
+    if(profile.has_video_analysis&&profile.duration_seconds){
+      items.push('Reel length: '+profile.duration_seconds+'s');
+    }
+    (profile.visual_tags||[]).slice(0,3).forEach(tag=>items.push(tag));
+    items.forEach(text=>addText(profileChips,'span','badge badge-lavender',text));
+  }
+
+  async function analyzeVideoFile(file){
+    if(currentObjectUrl){URL.revokeObjectURL(currentObjectUrl);currentObjectUrl='';}
+    currentObjectUrl=URL.createObjectURL(file);
+    previewVideo.src=currentObjectUrl;
+    previewWrap.classList.add('open');
+    clearBtn.style.display='inline-flex';
+    fileNameEl.textContent=file.name;
+    analysisStateEl.textContent='Extracting pacing, motion energy, brightness & duration...';
+    signalChipsEl.replaceChildren();
+
+    const baseFeatures={filename:file.name,file_size_bytes:file.size};
+    try{
+      const tempVideo=document.createElement('video');
+      tempVideo.muted=true;tempVideo.playsInline=true;tempVideo.preload='auto';
+      tempVideo.src=currentObjectUrl;
+      await new Promise((resolve,reject)=>{
+        tempVideo.onloadedmetadata=()=>resolve();
+        tempVideo.onerror=()=>reject(new Error('Unsupported video codec in browser'));
+        setTimeout(()=>reject(new Error('Metadata timeout')),5000);
+      });
+      const dur=Number(tempVideo.duration||0);
+      const vw=Number(tempVideo.videoWidth||0);
+      const vh=Number(tempVideo.videoHeight||0);
+      baseFeatures.duration_seconds=dur?Number(dur.toFixed(1)):null;
+      if(vw&&vh){
+        const ratio=vw/vh;
+        baseFeatures.aspect_ratio=ratio<0.75?'9:16 vertical':(ratio>1.25?'16:9 landscape':'1:1 square');
+      }
+
+      if(dur>0&&vw>0&&vh>0){
+        const canvas=document.createElement('canvas');
+        canvas.width=48;canvas.height=48;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        const sampleCount=Math.min(10,Math.max(4,Math.round(dur)));
+        let prevData=null,motionSum=0,motionSamples=0,cuts=0,brightSum=0,warmSum=0,satSum=0,frameCount=0;
+        for(let i=0;i<sampleCount;i++){
+          const t=Math.min(Math.max(0.05,(dur*(i+0.4))/sampleCount),Math.max(0.1,dur-0.05));
+          tempVideo.currentTime=t;
+          await new Promise(res=>{
+            let done=false;
+            const finish=()=>{if(!done){done=true;res();}};
+            tempVideo.onseeked=finish;
+            setTimeout(finish,450);
+          });
+          ctx.drawImage(tempVideo,0,0,48,48);
+          const pixels=ctx.getImageData(0,0,48,48).data;
+          let luma=0,rTotal=0,bTotal=0,satTotal=0,diffTotal=0;
+          const n=pixels.length/4;
+          for(let p=0;p<pixels.length;p+=4){
+            const r=pixels[p],g=pixels[p+1],b=pixels[p+2];
+            luma+=(0.299*r+0.587*g+0.114*b)/255;
+            rTotal+=r;bTotal+=b;
+            const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+            satTotal+=mx>0?(mx-mn)/mx:0;
+            if(prevData){
+              diffTotal+=(Math.abs(r-prevData[p])+Math.abs(g-prevData[p+1])+Math.abs(b-prevData[p+2]))/(3*255);
+            }
+          }
+          brightSum+=luma/n;
+          warmSum+=0.5+((rTotal-bTotal)/(n*510));
+          satSum+=satTotal/n;
+          frameCount++;
+          if(prevData){
+            const frameMotion=diffTotal/n;
+            motionSum+=frameMotion;
+            motionSamples++;
+            if(frameMotion>0.18)cuts++;
+          }
+          prevData=new Uint8ClampedArray(pixels);
+        }
+        if(frameCount>0){
+          const avgMotion=motionSamples?Math.min(1,(motionSum/motionSamples)*3.2):0.35;
+          baseFeatures.motion_energy=Number(avgMotion.toFixed(3));
+          baseFeatures.cut_rate=Number(((cuts/Math.max(dur,1))*10).toFixed(2));
+          baseFeatures.brightness=Number((brightSum/frameCount).toFixed(3));
+          baseFeatures.warmth=Number((warmSum/frameCount).toFixed(3));
+          baseFeatures.saturation=Number((satSum/frameCount).toFixed(3));
+        }
+      }
+      currentVideoFeatures=baseFeatures;
+      analysisStateEl.textContent='Video analyzed — ready to match 3–4 playable audio tracks.';
+      const chips=[];
+      if(baseFeatures.duration_seconds)chips.push(baseFeatures.duration_seconds+'s');
+      if(baseFeatures.aspect_ratio)chips.push(baseFeatures.aspect_ratio);
+      if(baseFeatures.motion_energy!=null){
+        chips.push(baseFeatures.motion_energy>=0.52?'High motion':(baseFeatures.motion_energy<=0.24?'Calm motion':'Medium motion'));
+      }
+      if(baseFeatures.cut_rate!=null)chips.push(baseFeatures.cut_rate+' cuts/10s');
+      if(baseFeatures.brightness!=null){
+        chips.push(baseFeatures.brightness<0.36?'Moody/dark tone':(baseFeatures.brightness>0.62?'Bright visuals':'Balanced lighting'));
+      }
+      chips.forEach(c=>addText(signalChipsEl,'span','badge badge-teal',c));
+    }catch(_err){
+      currentVideoFeatures=baseFeatures;
+      analysisStateEl.textContent='Video loaded. You can also add a short description to refine matches.';
+    }
+  }
+
+  function clearVideo(){
+    if(currentObjectUrl){URL.revokeObjectURL(currentObjectUrl);currentObjectUrl='';}
+    previewVideo.removeAttribute('src');previewVideo.load();
+    videoInput.value='';
+    currentVideoFeatures=null;
+    previewWrap.classList.remove('open');
+    clearBtn.style.display='none';
+    signalChipsEl.replaceChildren();
+  }
+
+  pickBtn.addEventListener('click',()=>videoInput.click());
+  clearBtn.addEventListener('click',clearVideo);
+  videoInput.addEventListener('change',()=>{
+    const file=videoInput.files&&videoInput.files[0];
+    if(file)analyzeVideoFile(file);
+  });
+  dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
+  dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop',e=>{
+    e.preventDefault();dropZone.classList.remove('dragover');
+    const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(file&&file.type.startsWith('video/'))analyzeVideoFile(file);
+  });
+
+  form.addEventListener('submit',async(event)=>{
+    event.preventDefault();
+    const desc=topic.value.trim();
+    if(!desc&&!currentVideoFeatures&&mood.value==='auto'){
+      status.textContent='Upload a Reel video or describe your Reel content first.';
+      return;
+    }
+    button.disabled=true;button.textContent='Matching audio tracks...';
+    status.textContent='Scoring playable tracks against your Reel pacing, mood, and topic...';
+    tracksBox.replaceChildren();profileChips.replaceChildren();
+    try{
+      const response=await fetch(recommendEndpoint,{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({
+          description:desc,
+          mood:mood.value,
+          region:region.value,
+          source_mode:sourceMode.value,
+          video_features:currentVideoFeatures||{}
+        })
+      });
+      let payload={};try{payload=await response.json();}catch(_){}
+      if(!response.ok)throw new Error(payload.error||payload.message||'Could not generate audio suggestions.');
+      renderProfileChips(payload.profile);
+      if(!payload.tracks||!payload.tracks.length){
+        status.textContent=payload.message||'No playable audio tracks matched right now. Try another description or region.';
+        return;
+      }
+      status.textContent=payload.tracks.length+' playable audio suggestions ready ('+(payload.region_label||region.value.toUpperCase())+').';
+      renderTrackCards(tracksBox,payload.tracks,status,{showMatch:true});
+    }catch(error){
+      status.textContent=error.message||'Could not match audio tracks right now. Please try again.';
+    }finally{
+      button.disabled=false;button.textContent='Suggest 3–4 Playable Audio Tracks';
+    }
+  });
+
+  async function loadTrending(){
+    trendingLoadBtn.disabled=true;trendingLoadBtn.textContent='Loading tracks...';
+    trendingStatus.textContent='Fetching playable public chart & creator tracks...';
+    trendingTracks.replaceChildren();
+    try{
+      const response=await fetch(trendingEndpoint,{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({region:trendingRegion.value,category:trendingCategory.value,limit:12})
+      });
+      let payload={};try{payload=await response.json();}catch(_){}
+      if(!response.ok)throw new Error(payload.error||payload.message||'Public audio charts are temporarily unavailable.');
+      if(!payload.tracks||!payload.tracks.length){
+        trendingStatus.textContent=payload.message||'No playable tracks returned right now.';
+        return;
+      }
+      const sources=(payload.sources_used||[]).join(' · ');
+      trendingStatus.textContent=payload.tracks.length+' playable tracks for '+payload.region_label+' ('+payload.category_label+')'+(sources?' · '+sources:'')+'.';
+      renderTrackCards(trendingTracks,payload.tracks,trendingStatus,{showMatch:false});
+    }catch(error){
+      trendingStatus.textContent=error.message||'Could not load tracks right now.';
+    }finally{
+      trendingLoadBtn.disabled=false;trendingLoadBtn.textContent='Load Playable Tracks';
+    }
+  }
+
+  trendingLoadBtn.addEventListener('click',loadTrending);
+  trendingRegion.addEventListener('change',loadTrending);
+  trendingCategory.addEventListener('change',loadTrending);
+})();
+</script>
+
+{% if creator_calendar %}
+<script>
+(()=>{
+  const seedEl=document.getElementById('creatorCalendarSeed');
+  const gridEl=document.getElementById('calGrid');
+  if(!seedEl||!gridEl)return;
+
+  let calData=JSON.parse(seedEl.textContent);
+  let activeFilter='all';
+
+  const rangeEl=document.getElementById('calRangeLabel');
+  const statusNote=document.getElementById('calStatusNote');
+  const kpiPosted=document.getElementById('calKpiPosted');
+  const kpiToday=document.getElementById('calKpiToday');
+  const kpiTodayStatus=document.getElementById('calKpiTodayStatus');
+  const kpiUpcoming=document.getElementById('calKpiUpcoming');
+  const kpiWindow=document.getElementById('calKpiWindow');
+  const sideTitle=document.getElementById('calSideTodayTitle');
+  const sideIdea=document.getElementById('calSideTodayIdea');
+  const filterEl=document.getElementById('calFormatFilter');
+  const refreshBtn=document.getElementById('calRefreshIdeasBtn');
+  const matchAudioBtn=document.getElementById('calMatchAudioBtn');
+
+  const modal=document.getElementById('calEditModal');
+  const editForm=document.getElementById('calEditForm');
+  const editDate=document.getElementById('calEditDate');
+  const editFormat=document.getElementById('calEditFormat');
+  const editTitle=document.getElementById('calEditTitle');
+  const editIdea=document.getElementById('calEditIdea');
+  const editTime=document.getElementById('calEditTime');
+  const editStatus=document.getElementById('calEditStatus');
+  const resetBtn=document.getElementById('calEditResetBtn');
+  const closeBtn=document.getElementById('calModalClose');
+
+  const weekUrl="{% url 'growth_coach_calendar_week' %}";
+  const updateUrl="{% url 'growth_coach_calendar_update' %}";
+  const refreshUrl="{% url 'growth_coach_calendar_refresh' %}";
+  const csrfInput=editForm?editForm.querySelector('input[name="csrfmiddlewaretoken"]'):null;
+  const csrf=csrfInput?csrfInput.value:'';
+
+  function el(parent,tag,cls,text){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(text!==undefined)node.textContent=text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function renderCalendar(data){
+    calData=data;
+    rangeEl.textContent=data.range_label;
+    kpiPosted.textContent=data.summary.posted+' / '+data.summary.total;
+    kpiToday.textContent=data.summary.today_focus||'Instagram Plan';
+    kpiTodayStatus.textContent=data.summary.today_status||'Viewing week';
+    kpiUpcoming.textContent=String(data.summary.upcoming);
+    kpiWindow.textContent=data.summary.best_window;
+    if(data.summary.today_title){
+      sideTitle.textContent='Today · '+data.summary.today_focus+' ('+data.summary.today_status+')';
+      sideIdea.textContent=data.summary.today_title+' — '+data.summary.today_idea;
+    }else{
+      sideTitle.textContent='Selected Week Overview';
+      sideIdea.textContent='Navigate back to Today to view today\'s pending Instagram shoot brief.';
+    }
+
+    gridEl.replaceChildren();
+    (data.days||[]).forEach(day=>{
+      const col=el(gridEl,'div','cal-col'+(day.is_today?' is-today':''));
+      const head=el(col,'div','cal-col-head');
+      el(head,'span','',day.day_label);
+      if(day.is_today)el(head,'span','badge badge-teal','Today');
+
+      if(activeFilter!=='all'&&day.format_group!==activeFilter&&(!day.synced_post||day.synced_post.format_group!==activeFilter)){
+        el(col,'p','cal-idea','Filtered ('+day.format_label+')');
+        return;
+      }
+
+      const card=el(col,'article','cal-card');
+      const top=el(card,'div','cal-card-top');
+      el(top,'span','cal-ig-badge','IG');
+      el(top,'span','',day.post_time);
+
+      const vis=el(card,'div','cal-visual fmt-'+day.format_group);
+      el(vis,'div','cal-visual-type',(day.posted_different?'Suggested: ':'')+day.format_label);
+      el(vis,'div','cal-visual-sub',day.visual_badge);
+
+      el(card,'h4','cal-title',day.title);
+      el(card,'p','cal-idea',day.idea);
+
+      if(day.synced_post){
+        const actualKind=day.synced_post.actual_label||'IG Post';
+        const cap=day.synced_post.caption?(' — '+day.synced_post.caption.slice(0,38)+(day.synced_post.caption.length>38?'…':'')):'';
+        const prefix=day.posted_different?('Posted instead: '+actualKind):('Posted: '+actualKind);
+        el(card,'div','cal-synced',prefix+cap+' · '+day.synced_post.reach+' reach');
+      }
+
+      const foot=el(card,'div','cal-card-foot');
+      const stBtn=el(foot,'button','cal-status '+day.status,day.status_label);
+      stBtn.type='button';
+      stBtn.title='Click to toggle Posted / Pending / Upcoming';
+      stBtn.addEventListener('click',()=>toggleStatus(day));
+
+      const edBtn=el(foot,'button','cal-edit-btn','Edit');
+      edBtn.type='button';
+      edBtn.setAttribute('aria-label','Edit '+day.day_label);
+      edBtn.addEventListener('click',()=>openEditModal(day));
+    });
+  }
+
+  async function loadWeek(params){
+    const qs=new URLSearchParams(params).toString();
+    try{
+      const resp=await fetch(weekUrl+'?'+qs,{credentials:'same-origin'});
+      if(!resp.ok)throw new Error('Could not load calendar week.');
+      const data=await resp.json();
+      renderCalendar(data);
+    }catch(err){
+      statusNote.textContent=err.message||'Calendar load failed.';
+    }
+  }
+
+  async function toggleStatus(day){
+    const nextStatus=day.status==='posted'?(day.is_future?'upcoming':'pending'):'posted';
+    try{
+      const resp=await fetch(updateUrl,{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({date:day.date,status:nextStatus,week_start:calData.week_start})
+      });
+      const data=await resp.json();
+      if(!resp.ok)throw new Error(data.error||'Update failed.');
+      renderCalendar(data);
+    }catch(err){
+      statusNote.textContent=err.message;
+    }
+  }
+
+  function openEditModal(day){
+    editDate.value=day.date;
+    editFormat.value=day.format_label;
+    editTitle.value=day.title;
+    editIdea.value=day.idea;
+    editTime.value=day.post_time;
+    editStatus.value='auto';
+    modal.classList.add('open');
+  }
+
+  function closeEditModal(){modal.classList.remove('open');}
+
+  if(closeBtn)closeBtn.addEventListener('click',closeEditModal);
+  if(modal)modal.addEventListener('click',e=>{if(e.target===modal)closeEditModal();});
+
+  if(editForm){
+    editForm.addEventListener('submit',async(e)=>{
+      e.preventDefault();
+      try{
+        const resp=await fetch(updateUrl,{
+          method:'POST',
+          credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+          body:JSON.stringify({
+            date:editDate.value,
+            week_start:calData.week_start,
+            format_label:editFormat.value,
+            title:editTitle.value,
+            idea:editIdea.value,
+            post_time:editTime.value,
+            status:editStatus.value
+          })
+        });
+        const data=await resp.json();
+        if(!resp.ok)throw new Error(data.error||'Could not save day.');
+        renderCalendar(data);
+        closeEditModal();
+      }catch(err){
+        statusNote.textContent=err.message;
+      }
+    });
+  }
+
+  if(resetBtn){
+    resetBtn.addEventListener('click',async()=>{
+      try{
+        const resp=await fetch(updateUrl,{
+          method:'POST',
+          credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+          body:JSON.stringify({date:editDate.value,week_start:calData.week_start,clear_override:true})
+        });
+        const data=await resp.json();
+        if(!resp.ok)throw new Error(data.error||'Could not reset day.');
+        renderCalendar(data);
+        closeEditModal();
+      }catch(err){
+        statusNote.textContent=err.message;
+      }
+    });
+  }
+
+  document.getElementById('calPrevWeek').addEventListener('click',()=>loadWeek({week_start:calData.prev_week_start}));
+  document.getElementById('calNextWeek').addEventListener('click',()=>loadWeek({week_start:calData.next_week_start}));
+  document.getElementById('calTodayBtn').addEventListener('click',()=>loadWeek({week_offset:0}));
+  filterEl.addEventListener('change',()=>{activeFilter=filterEl.value;renderCalendar(calData);});
+
+  refreshBtn.addEventListener('click',async()=>{
+    refreshBtn.disabled=true;refreshBtn.textContent='Refreshing ideas...';
+    try{
+      const resp=await fetch(refreshUrl,{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({week_start:calData.week_start,use_ai:true})
+      });
+      const data=await resp.json();
+      if(!resp.ok)throw new Error(data.error||'Could not refresh ideas.');
+      renderCalendar(data);
+      statusNote.textContent='Weekly content ideas refreshed for upcoming and pending days.';
+    }catch(err){
+      statusNote.textContent=err.message;
+    }finally{
+      refreshBtn.disabled=false;refreshBtn.textContent='Refresh Week Ideas';
+    }
+  });
+
+  if(matchAudioBtn){
+    matchAudioBtn.addEventListener('click',()=>{
+      const topicInput=document.getElementById('growthAudioTopic');
+      const recTab=document.querySelector('[data-audio-tab="recommend"]');
+      if(recTab)recTab.click();
+      if(topicInput){
+        topicInput.value=calData.summary.today_title||calData.summary.niche_topic||'Instagram Reel';
+        topicInput.scrollIntoView({behavior:'smooth',block:'center'});
+        topicInput.focus();
+      }
+    });
+  }
+
+  renderCalendar(calData);
+})();
+</script>
+{% endif %}
+
+{% if coach_ready and brief %}
+<form style="display:none">{% csrf_token %}</form>
+<script>
+(()=>{
+  'use strict';
+  const endpoint="{% url 'copilot_chat' %}";
+  const owlBtn=document.getElementById('owlMascotBtn');
+  const panel=document.getElementById('owlPanel');
+  const statusEl=document.getElementById('owlStatus');
+  const transcript=document.getElementById('owlTranscript');
+  const orbLabel=document.getElementById('owlOrbLabel');
+  const stopBtn=document.getElementById('owlStop');
+  const repeatBtn=document.getElementById('owlRepeat');
+  const recentPostBtn=document.getElementById('owlRecentPostBtn');
+  const recentBtn=document.getElementById('owlRecentBtn');
+  const fullBtn=document.getElementById('owlFullBtn');
+  if(!owlBtn||!panel||!statusEl||!transcript||!orbLabel)return;
+
+  const greetingText="{{ time_greeting|escapejs }}, {{ display_name|escapejs }}. A quick brief is ready for your recent reel you posted. Would you like to hear it?";
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let recognition=null,active=false,speaking=false,processing=false,history=[],lastSpokenAnswer='',awaitingRecentReelConfirm=false;
+  const hasSpeechOutput=('speechSynthesis'in window)&&('SpeechSynthesisUtterance'in window);
+
+  function csrf(){
+    const cookie=document.cookie.split('; ').find(x=>x.trim().startsWith('csrftoken='));
+    if(cookie)return decodeURIComponent(cookie.split('=').slice(1).join('='));
+    const field=document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return field?field.value:'';
+  }
+  function setOwlState(message,label,stateCls='is-idle'){
+    statusEl.textContent=message;
+    orbLabel.textContent=label;
+    owlBtn.classList.remove('is-idle','is-listening','is-speaking','is-thinking');
+    owlBtn.classList.add(stateCls||'is-idle');
+  }
+  function showPanel(){panel.classList.add('open');}
+  function chooseVoice(){
+    if(!hasSpeechOutput)return null;
+    const voices=window.speechSynthesis.getVoices()||[];
+    const female=/female|samantha|victoria|karen|moira|tessa|veena|heera|zira|aria|jenny|sara|priya|neerja|google हिन्दी|google hindi/i;
+    return voices.find(v=>female.test(v.name))||
+      voices.find(v=>/^en-IN/i.test(v.lang))||
+      voices.find(v=>/^en/i.test(v.lang))||voices[0]||null;
+  }
+  function speak(text,done){
+    if(!hasSpeechOutput){
+      setOwlState('Voice output unavailable in this browser','Voice unavailable','is-idle');
+      if(done)done();
+      return;
+    }
+    try{
+      window.speechSynthesis.cancel();
+      const utterance=new SpeechSynthesisUtterance(text);
+      utterance.lang='en-IN';utterance.rate=.94;utterance.pitch=1.05;
+      const voice=chooseVoice();if(voice)utterance.voice=voice;
+      utterance.onstart=()=>{speaking=true;setOwlState('Owl is speaking','Speaking','is-speaking')};
+      utterance.onend=()=>{speaking=false;if(done)done()};
+      utterance.onerror=(event)=>{
+        speaking=false;
+        setOwlState('Voice playback issue: '+(event.error||'unknown'),'Voice issue','is-idle');
+        if(done)done();
+      };
+      window.speechSynthesis.speak(utterance);
+    }catch(error){
+      speaking=false;setOwlState('Voice playback failed','Voice issue','is-idle');
+      transcript.textContent='Your browser could not start voice playback: '+error.message;
+      if(done)done();
+    }
+  }
+
+  function recentPostPrompt(){
+    return 'Give me a quick brief of my most recent post.';
+  }
+  function recentReelPrompt(){
+    return 'Give me a quick brief of my most recent Reel you posted.';
+  }
+  function completeAccountPrompt(){
+    return 'Give me a spoken, conversational briefing of my latest Instagram account performance. Start with overall account insights and key metrics available. Identify my most performed Reel from the synced data and explain every available insight for that Reel: reach, views if available, likes, comments, shares, saves, total interactions, average and total watch time, skip rate and three-second hold if available, plus its caption or date when useful. Clearly say which metrics are unavailable. Compare it with my average post reach, explain observed patterns without claiming unsupported causes, and finish with the three most useful actions I should take next. Speak naturally as a concise but complete voice briefing.';
+  }
+
+  async function ask(text,displayPrompt=''){
+    if(processing)return;
+    processing=true;showPanel();
+    const shownUserText=displayPrompt||text;
+    transcript.textContent='You: '+shownUserText;
+    setOwlState('Owl is thinking','Thinking','is-thinking');
+    try{
+      const response=await fetch(endpoint,{
+        method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({message:text,history:history.slice(-4)})
+      });
+      let data={};
+      try{data=await response.json()}catch(_){}
+      if(!response.ok)throw new Error(data.error||('Server returned HTTP '+response.status+'. Check that you are logged in and try again.'));
+      if(!data.answer)throw new Error('Owl returned an empty answer. Please try again.');
+      lastSpokenAnswer=data.answer;
+      history.push({role:'user',content:shownUserText},{role:'assistant',content:data.answer});
+      history=history.slice(-4);
+      transcript.textContent='You: '+shownUserText+'\n\nOwl: '+data.answer;
+      processing=false;
+      speak(data.answer,()=>{if(active&&Recognition)listen();else if(active)setOwlState('Ready · Voice input unavailable in this browser','Tap Owl','is-idle')});
+    }catch(error){
+      processing=false;
+      transcript.textContent='Owl could not complete that request: '+(error.message||'Unknown error');
+      setOwlState('Connection needs attention','Tap to retry','is-idle');
+      active=false;
+    }
+  }
+
+  function handleSpokenInput(spoken){
+    const lower=spoken.toLowerCase().trim();
+    if(/\b(complete|full|whole|entire|overall)\b.*\b(account|stats|analysis|brief|briefing)\b/.test(lower)||/\bcomplete\s+acc\b/.test(lower)){
+      awaitingRecentReelConfirm=false;
+      ask(completeAccountPrompt(),spoken);
+      return;
+    }
+    if(awaitingRecentReelConfirm){
+      if(/^(yes|yeah|yep|sure|okay|ok|please|go ahead|tell me|hear it|yes please|play|do it|brief|recent reel)\b/.test(lower)){
+        awaitingRecentReelConfirm=false;
+        ask(recentReelPrompt(),spoken);
+        return;
+      }
+      if(/^(no|nope|nah|not now|skip|later)\b/.test(lower)){
+        awaitingRecentReelConfirm=false;
+        const reply="No problem. Ask me any question about your Instagram performance, or ask for a complete account analysis whenever you'd like.";
+        lastSpokenAnswer=reply;
+        transcript.textContent='You: '+spoken+'\n\nOwl: '+reply;
+        speak(reply,()=>{if(active&&Recognition)listen();else setOwlState('Standby','Tap Owl','is-idle')});
+        return;
+      }
+      awaitingRecentReelConfirm=false;
+    }
+    ask(spoken,spoken);
+  }
+
+  function setupRecognition(){
+    if(!Recognition)return null;
+    const rec=new Recognition();
+    rec.lang='en-IN';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
+    rec.onresult=(event)=>{
+      const spoken=event.results&&event.results[0]&&event.results[0][0]
+        ?event.results[0][0].transcript.trim():'';
+      if(spoken){if(hasSpeechOutput)window.speechSynthesis.cancel();speaking=false;handleSpokenInput(spoken);}
+    };
+    rec.onerror=(event)=>{
+      if(!active||event.error==='aborted')return;
+      if(event.error==='no-speech'){setOwlState('Did not catch that · Listening','Listening','is-listening');return}
+      setOwlState('Microphone issue: '+event.error,'Check mic','is-idle');
+      transcript.textContent='Microphone access or speech recognition failed ('+event.error+'). Check browser permissions, allow the microphone, then tap Owl again.';
+      active=false;
+    };
+    rec.onend=()=>{
+      if(active&&!speaking&&!processing){
+        window.setTimeout(()=>{if(active&&!speaking&&!processing)listen()},500);
+      }
+    };
+    return rec;
+  }
+  function listen(){
+    if(!active||!recognition||speaking||processing)return;
+    try{
+      recognition.start();
+      setOwlState('Listening · Speak now','Listening','is-listening');
+    }catch(error){
+      setOwlState('Microphone starting...','Listening','is-listening');
+    }
+  }
+  function stop(){
+    active=false;processing=false;awaitingRecentReelConfirm=false;
+    if(recognition){try{recognition.stop()}catch(_){}}
+    if(hasSpeechOutput)window.speechSynthesis.cancel();
+    speaking=false;setOwlState('Standby','Tap Owl to speak','is-idle');
+  }
+  async function start(){
+    showPanel();
+    if(active){
+      if(speaking&&hasSpeechOutput){window.speechSynthesis.cancel();speaking=false}
+      if(Recognition){listen();return}
+    }
+    active=true;
+    if(Recognition&&!recognition)recognition=setupRecognition();
+    awaitingRecentReelConfirm=true;
+    lastSpokenAnswer=greetingText;
+    transcript.textContent='Owl: '+greetingText;
+    speak(greetingText,()=>{
+      if(active&&Recognition){listen();}
+      else if(active){setOwlState('Choose Recent Reel brief or Complete account analysis below','Voice input unavailable','is-idle');active=false;}
+    });
+  }
+  owlBtn.addEventListener('click',(event)=>{
+    event.preventDefault();
+    start().catch(error=>{
+      active=false;processing=false;
+      setOwlState('Owl could not start','Tap to retry','is-idle');
+      transcript.textContent='Owl startup error: '+(error.message||String(error));
+    });
+  });
+  if(stopBtn)stopBtn.addEventListener('click',stop);
+  if(repeatBtn)repeatBtn.addEventListener('click',()=>{
+    active=true;showPanel();
+    const toSpeak=lastSpokenAnswer||greetingText;
+    transcript.textContent='Owl: '+toSpeak;
+    speak(toSpeak,()=>{if(active&&Recognition)listen();else setOwlState('Standby','Tap Owl to speak','is-idle');});
+  });
+  if(recentPostBtn)recentPostBtn.addEventListener('click',()=>{
+    active=true;awaitingRecentReelConfirm=false;ask(recentPostPrompt(),'Recent post brief');
+  });
+  if(recentBtn)recentBtn.addEventListener('click',()=>{
+    active=true;awaitingRecentReelConfirm=false;ask(recentReelPrompt(),'Recent Reel brief');
+  });
+  if(fullBtn)fullBtn.addEventListener('click',()=>{
+    active=true;awaitingRecentReelConfirm=false;ask(completeAccountPrompt(),'Complete account analysis');
+  });
+  if(hasSpeechOutput){window.speechSynthesis.getVoices();}
+})();
+
+(() => {
+  const seedEl = document.getElementById('deepContentSeed');
+  const selectEl = document.getElementById('deepContentSelect');
+  if (!seedEl || !selectEl) return;
+
+  let items = [];
+  try {
+    items = JSON.parse(seedEl.textContent || '[]');
+  } catch (e) {
+    return;
+  }
+  if (!Array.isArray(items) || !items.length) return;
+
+  const mediaFrame = document.getElementById('deepMediaFrame');
+  const badgeEl = document.getElementById('deepBadge');
+  const scoreEl = document.getElementById('deepScoreBadge');
+  const dateEl = document.getElementById('deepDateBadge');
+  const titleEl = document.getElementById('deepTitle');
+  const captionEl = document.getElementById('deepCaption');
+  const justEl = document.getElementById('deepJustification');
+  const metricsEl = document.getElementById('deepMetrics');
+  const linkWrap = document.getElementById('deepLinkWrap');
+  const signalsEl = document.getElementById('deepSignals');
+  const audioEl = document.getElementById('deepAudioText');
+  const retentionEl = document.getElementById('deepRetentionBody');
+
+  function makeBadge(text, extraClass) {
+    const span = document.createElement('span');
+    span.className = extraClass ? `badge ${extraClass}` : 'badge';
+    span.textContent = text;
+    return span;
+  }
+
+  function renderItem(item) {
+    if (!item) return;
+
+    if (mediaFrame) {
+      if (item.embed_url) {
+        const iframe = document.createElement('iframe');
+        iframe.className = 'reel-player';
+        iframe.id = 'deepEmbedFrame';
+        iframe.src = item.embed_url;
+        iframe.title = 'Selected Instagram content player';
+        iframe.loading = 'lazy';
+        iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+        iframe.allowFullscreen = true;
+        mediaFrame.replaceChildren(iframe);
+      } else if (item.permalink) {
+        const wrap = document.createElement('div');
+        wrap.style.padding = '28px';
+        wrap.style.textAlign = 'center';
+        wrap.className = 'muted';
+        wrap.textContent = 'Open the original post to play it.';
+        const btnRow = document.createElement('div');
+        btnRow.style.marginTop = '10px';
+        const link = document.createElement('a');
+        link.className = 'btn btn-sm';
+        link.href = item.permalink;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Play on Instagram ↗';
+        btnRow.appendChild(link);
+        wrap.appendChild(btnRow);
+        mediaFrame.replaceChildren(wrap);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.style.padding = '28px';
+        wrap.style.textAlign = 'center';
+        wrap.className = 'muted';
+        wrap.textContent = 'No playable Instagram link is available.';
+        mediaFrame.replaceChildren(wrap);
+      }
+    }
+
+    if (badgeEl) {
+      badgeEl.className = item.is_star ? 'badge badge-gold' : 'badge badge-teal';
+      badgeEl.textContent = item.is_star ? '★ Star Performer' : (item.performance_label || item.friendly_type || 'Content');
+    }
+    if (scoreEl) {
+      const score = Math.round(Number(item.performance_score || 0));
+      scoreEl.textContent = `Score ${score} / 100`;
+    }
+    if (dateEl) dateEl.textContent = item.timestamp || '—';
+    if (titleEl) titleEl.textContent = item.performance_label || item.friendly_type || 'Selected Content';
+    if (captionEl) captionEl.textContent = item.caption || 'No caption available.';
+    if (justEl) justEl.textContent = item.star_justification || '';
+
+    if (metricsEl) {
+      const chips = [makeBadge(`${item.reach ?? 0} reach`)];
+      if (item.views !== null && item.views !== undefined) chips.push(makeBadge(`${item.views} views`));
+      chips.push(makeBadge(`${item.likes ?? 0} likes`));
+      chips.push(makeBadge(`${item.comments ?? 0} comments`));
+      chips.push(makeBadge(`${item.shares ?? 0} shares`));
+      chips.push(makeBadge(`${item.saves ?? 0} saves`));
+      chips.push(makeBadge(`${item.engagement_rate_pct ?? 0}% interaction rate`, 'badge-teal'));
+      if (item.reach_multiple) chips.push(makeBadge(`${item.reach_multiple}× avg reach`, 'badge-sage'));
+      if (item.avg_watch_time_display) chips.push(makeBadge(`Avg watch · ${item.avg_watch_time_display}`, 'badge-teal'));
+      if (item.total_watch_time_display) chips.push(makeBadge(`Total watch · ${item.total_watch_time_display}`));
+      if (item.skip_rate_pct !== null && item.skip_rate_pct !== undefined) {
+        chips.push(makeBadge(`3s skip · ${item.skip_rate_pct}%`, 'badge-coral'));
+        chips.push(makeBadge(`3s hold · ${item.three_second_hold_pct}%`, 'badge-sage'));
+      }
+      metricsEl.replaceChildren(...chips);
+    }
+
+    if (linkWrap) {
+      if (item.permalink) {
+        const link = document.createElement('a');
+        link.id = 'deepLink';
+        link.className = 'btn btn-sm';
+        link.href = item.permalink;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'View on Instagram ↗';
+        linkWrap.replaceChildren(link);
+      } else {
+        linkWrap.replaceChildren();
+      }
+    }
+
+    if (signalsEl) {
+      const nodes = (item.attention_signals || []).map((sig) => {
+        const li = document.createElement('li');
+        li.textContent = sig;
+        return li;
+      });
+      signalsEl.replaceChildren(...nodes);
+    }
+
+    if (audioEl) {
+      if (item.audio_type === 'MUSIC') {
+        audioEl.textContent = 'Catalog music (track title/artist is not exposed by Instagram Login).';
+      } else if (item.audio_type === 'ORIGINAL_SOUND') {
+        audioEl.textContent = 'Original sound (track title/artist is not supplied).';
+      } else {
+        audioEl.textContent = 'Audio classification was not returned for this content.';
+      }
+    }
+
+    if (retentionEl) {
+      if (item.skip_rate_pct !== null && item.skip_rate_pct !== undefined) {
+        const s1 = document.createElement('span');
+        s1.textContent = `First-3-second skip rate: ${item.skip_rate_pct}% · Estimated 3s hold: ${item.three_second_hold_pct}%.`;
+        const track = document.createElement('div');
+        track.className = 'retention-track';
+        const fill = document.createElement('div');
+        fill.className = 'retention-fill';
+        fill.style.width = `${Math.max(0, Math.min(100, Number(item.three_second_hold_pct || 0)))}%`;
+        track.appendChild(fill);
+        const s2 = document.createElement('span');
+        s2.textContent = 'Opening 3-second hold signal (full retention curve is not exposed).';
+        retentionEl.replaceChildren(s1, track, s2);
+      } else {
+        const s1 = document.createElement('span');
+        s1.textContent = 'Skip-rate metric was unavailable for this content; watch time and interaction depth are shown above where returned.';
+        retentionEl.replaceChildren(s1);
+      }
+    }
+  }
+
+  selectEl.addEventListener('change', () => {
+    const idx = parseInt(selectEl.value, 10);
+    if (!Number.isNaN(idx) && items[idx]) {
+      renderItem(items[idx]);
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

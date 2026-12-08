@@ -1,0 +1,352 @@
+{% extends "insights_app/base_app.html" %}
+{% load static %}
+
+{% block title %}Dashboard · Instagram Insights{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Instagram Insights Dashboard</h1>
+      <div class="page-header-meta">
+        {% if instagram_connection %}
+          <span class="badge badge-sage">@{{ instagram_connection.instagram_username|default:instagram_connection.instagram_user_id }}</span>
+          <span class="badge {% if using_live_data %}badge-teal{% else %}badge-gold{% endif %}">
+            {% if using_live_data %}Live data active{% else %}Sync required{% endif %}
+          </span>
+        {% else %}
+          <span class="badge">Prototype dataset</span>
+        {% endif %}
+        {% if last_sync_at %}
+          <span class="label-sm">Last synced: {{ last_sync_at }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="page-actions">
+      <a class="btn btn-lavender" href="{% url 'growth_coach' %}">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        <span>AI Growth Coach</span>
+      </a>
+      <a class="btn" href="{% url 'instagram_setup' %}">
+        <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+        <span>Setup / Diagnostics</span>
+      </a>
+      {% if instagram_connection %}
+        <form method="post" action="{% url 'instagram_sync' %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">
+            <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Sync Instagram Data</span>
+          </button>
+        </form>
+      {% else %}
+        <a class="btn btn-primary" href="{% url 'instagram_connect' %}">Connect Instagram</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-coral">{{ error }}</div>
+  {% endif %}
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert {% if 'error' in message.tags %}alert-coral{% elif 'warning' in message.tags %}alert-gold{% elif 'success' in message.tags %}alert-sage{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if using_live_data %}
+    <div class="alert alert-sage">
+      Live Instagram analytics active. Your private cache expires automatically. Last sync: {{ last_sync_at|default:'not yet available' }}.
+    </div>
+  {% elif instagram_connection %}
+    <div class="alert alert-gold">
+      Instagram is connected, but a fresh private analytics cache is not available yet. Showing the prototype dataset until your next successful sync.{% if last_sync_error %} Last sync error: {{ last_sync_error }}{% endif %}
+    </div>
+  {% elif using_demo_data %}
+    <div class="alert">
+      Showing the seeded prototype dataset. Connect an Instagram Professional account and run Sync Instagram Data to analyze your own posts.
+    </div>
+  {% endif %}
+
+  <div class="tab-bar" role="tablist" aria-label="Analytics sections">
+    <button type="button" class="tab-btn active" onclick="showTab('overview', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+      <span>Overview</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('wordclouds', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      <span>Wordclouds</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('interactions', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+      <span>Interactions</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('trends', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+      <span>Trends</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('more', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></svg>
+      <span>More Analytics</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('metrics', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><rect x="7" y="10" width="3" height="7" rx="1"/><rect x="12" y="6" width="3" height="11" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>
+      <span>Metrics</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('model_features', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+      <span>Model &amp; Features</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('best_time', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>Best Time</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('hashtag_caption', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+      <span>Hashtag &amp; Caption</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('media_type', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+      <span>Media Type</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="showTab('auto_insights', this)">
+      <svg class="lucide lucide-sm" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <span>Insights</span>
+    </button>
+  </div>
+
+  <!-- ================= OVERVIEW ================= -->
+  <section id="overview" class="tab-section active">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Posts</span><span class="badge badge-teal">Volume</span></div>
+        <div class="kpi-value">{{ metrics.total_posts|default:0 }}</div>
+        <div class="kpi-sub">Posts included in current view</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>{% if using_live_data %}Total Reach{% else %}Total Impressions{% endif %}</span><span class="badge badge-teal">Reach</span></div>
+        <div class="kpi-value">{% if using_live_data %}{{ metrics.total_reach|default:0 }}{% else %}{{ metrics.total_impressions|default:0 }}{% endif %}</div>
+        <div class="kpi-sub">Cumulative audience exposure</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Views</span></div>
+        <div class="kpi-value">{{ metrics.total_views|default:0 }}</div>
+        <div class="kpi-sub">Video and post plays</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Likes</span><span class="badge badge-sage">Engagement</span></div>
+        <div class="kpi-value">{{ metrics.total_likes|default:0 }}</div>
+        <div class="kpi-sub">Across analyzed media</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Comments</span></div>
+        <div class="kpi-value">{{ metrics.total_comments|default:0 }}</div>
+        <div class="kpi-sub">Audience replies</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Shares</span></div>
+        <div class="kpi-value">{{ metrics.total_shares|default:0 }}</div>
+        <div class="kpi-sub">Direct forwards and reshares</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Total Saves</span><span class="badge badge-lavender">Intent</span></div>
+        <div class="kpi-value">{{ metrics.total_saves|default:0 }}</div>
+        <div class="kpi-sub">Bookmarks for later reference</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= WORDCLOUDS ================= -->
+  <section id="wordclouds" class="tab-section">
+    <div class="chart-grid">
+      <div class="chart-card">
+        <img src="{% if using_live_data %}{{ live_chart_urls.caption_wc }}{% else %}{% static 'insights_app/images/caption_wc.png' %}{% endif %}" alt="Caption Wordcloud">
+        <div class="chart-card-title">Caption Wordcloud</div>
+      </div>
+      <div class="chart-card">
+        <img src="{% if using_live_data %}{{ live_chart_urls.hashtag_wc }}{% else %}{% static 'insights_app/images/hashtag_wc.png' %}{% endif %}" alt="Hashtag Wordcloud">
+        <div class="chart-card-title">Hashtag Wordcloud</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INTERACTIONS ================= -->
+  <section id="interactions" class="tab-section">
+    <div class="chart-grid">
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.interaction_bar }}{% else %}{% static 'insights_app/images/interaction_bar.png' %}{% endif %}" alt="Interaction Bar Chart"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.interaction_pie }}{% else %}{% static 'insights_app/images/interaction_pie.png' %}{% endif %}" alt="Interaction Share"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.likes_vs_reach }}{% else %}{% static 'insights_app/images/likes_vs_impressions.png' %}{% endif %}" alt="Likes vs Reach"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.comments_vs_reach }}{% else %}{% static 'insights_app/images/comments_vs_impressions.png' %}{% endif %}" alt="Comments vs Reach"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.saves_vs_reach }}{% else %}{% static 'insights_app/images/saves_vs_impressions.png' %}{% endif %}" alt="Saves vs Reach"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.shares_vs_reach }}{% else %}{% static 'insights_app/images/shares_vs_impressions.png' %}{% endif %}" alt="Shares vs Reach"></div>
+    </div>
+  </section>
+
+  <!-- ================= TRENDS ================= -->
+  <section id="trends" class="tab-section">
+    <div class="chart-grid">
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.top20_hashtags }}{% else %}{% static 'insights_app/images/top20_hashtags.png' %}{% endif %}" alt="Top 20 Hashtags"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.correlation_matrix }}{% else %}{% static 'insights_app/images/correlation_matrix.png' %}{% endif %}" alt="Correlation Matrix"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.profile_vs_follows }}{% else %}{% static 'insights_app/images/profile_vs_follows.png' %}{% endif %}" alt="Profile Activity vs Follows"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.reach_by_post_type }}{% else %}{% static 'insights_app/images/reach_by_post_type.png' %}{% endif %}" alt="Reach by Post Type"></div>
+    </div>
+  </section>
+
+  <!-- ================= MORE ANALYTICS ================= -->
+  <section id="more" class="tab-section">
+    <div class="chart-grid">
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.reach_trend }}{% else %}{% static 'insights_app/images/reach_trend.png' %}{% endif %}" alt="Reach Trend"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.engagement_over_time }}{% else %}{% static 'insights_app/images/engagement_over_time.png' %}{% endif %}" alt="Engagement Over Time"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.followers_growth }}{% else %}{% static 'insights_app/images/followers_growth.png' %}{% endif %}" alt="Followers Growth"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.top_post_formats }}{% else %}{% static 'insights_app/images/top_post_formats.png' %}{% endif %}" alt="Top Post Formats"></div>
+      <div class="chart-card"><img src="{% if using_live_data %}{{ live_chart_urls.hashtag_engagement }}{% else %}{% static 'insights_app/images/hashtag_engagement.png' %}{% endif %}" alt="Hashtag Engagement"></div>
+    </div>
+  </section>
+
+  <!-- ================= METRICS ================= -->
+  <section id="metrics" class="tab-section">
+    <div class="card" style="max-width:680px;margin:0 auto;">
+      <h2 style="margin-bottom:16px;">Model &amp; Account Evaluation</h2>
+      {% if using_live_data %}
+        {% if model_metrics.available %}
+          <div class="metric-row"><span class="muted">Personalized XGBoost model</span><span class="badge badge-sage">Active</span></div>
+          <div class="metric-row"><span class="muted">MAE</span><strong>{{ model_metrics.MAE|floatformat:2 }}</strong></div>
+          <div class="metric-row"><span class="muted">RMSE</span><strong>{{ model_metrics.RMSE|floatformat:2 }}</strong></div>
+          <div class="metric-row"><span class="muted">R²</span><strong>{{ model_metrics.R2|floatformat:2 }}</strong></div>
+          <div class="metric-row"><span class="muted">Training rows</span><strong>{{ model_metrics.train_rows }}</strong></div>
+          <div class="metric-row"><span class="muted">Test rows</span><strong>{{ model_metrics.test_rows }}</strong></div>
+        {% else %}
+          <div class="alert alert-gold" style="margin-bottom:14px;">{{ model_metrics.reason }}</div>
+        {% endif %}
+        <div class="metric-row"><span class="muted">Average reach / post</span><strong>{{ metrics.avg_reach|default:0 }}</strong></div>
+        <div class="metric-row"><span class="muted">Average engagement / post</span><strong>{{ metrics.avg_engagement|default:0 }}</strong></div>
+      {% else %}
+        <div class="metric-row"><span class="muted">MAE</span><strong>{{ metrics.MAE }}</strong></div>
+        <div class="metric-row"><span class="muted">MSE</span><strong>{{ metrics.MSE }}</strong></div>
+        <div class="metric-row"><span class="muted">RMSE</span><strong>{{ metrics.RMSE }}</strong></div>
+        <div class="metric-row"><span class="muted">R²</span><strong>{{ metrics.R2 }}</strong></div>
+        <div class="metric-row"><span class="muted">Training Time</span><strong>{{ metrics.TT }}</strong></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ================= MODEL FEATURES ================= -->
+  <section id="model_features" class="tab-section">
+    <div class="chart-grid">
+      {% for img in model_feature_images %}
+        <div class="chart-card">
+          {% if using_live_data %}<img src="{{ img }}" alt="Model feature chart">{% else %}<img src="{% static 'insights_app/images/'|add:img %}" alt="Model feature chart">{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ================= BEST TIME ================= -->
+  <section id="best_time" class="tab-section">
+    {% if using_live_data %}
+      <div class="card" style="margin-bottom:20px;">
+        <h2 style="margin-bottom:6px;">Best Posting Windows</h2>
+        <p class="muted" style="font-size:14px;">Ranked from your connected account's post reach ({{ analytics_timezone }}). Windows with fewer than 2 posts are marked as limited evidence.</p>
+      </div>
+      <div class="two-col" style="margin-bottom:20px;">
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Top days to post</h3>
+          {% if best_days %}
+            {% for item in best_days %}
+              <div class="metric-row">
+                <div>
+                  <strong>{{ forloop.counter }}. {{ item.label }}</strong>
+                  <div class="label-sm">{{ item.posts }} post{{ item.posts|pluralize }}{% if item.limited_sample %} · limited evidence{% endif %}</div>
+                </div>
+                <span class="badge badge-teal">{{ item.avg_reach|floatformat:0 }} avg reach</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="muted">Not enough timestamped posts to rank days.</p>
+          {% endif %}
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Top hours to post</h3>
+          {% if best_hours %}
+            {% for item in best_hours %}
+              <div class="metric-row">
+                <div>
+                  <strong>{{ forloop.counter }}. {{ item.label }}</strong>
+                  <div class="label-sm">{{ item.posts }} post{{ item.posts|pluralize }}{% if item.limited_sample %} · limited evidence{% endif %}</div>
+                </div>
+                <span class="badge badge-teal">{{ item.avg_reach|floatformat:0 }} avg reach</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="muted">Not enough timestamped posts to rank hours.</p>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+    <div class="chart-grid">
+      {% for img in best_time_images %}
+        <div class="chart-card">
+          {% if using_live_data %}<img src="{{ img }}" alt="Best time chart">{% else %}<img src="{% static 'insights_app/images/'|add:img %}" alt="Best time chart">{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ================= HASHTAG CAPTION ================= -->
+  <section id="hashtag_caption" class="tab-section">
+    <div class="chart-grid">
+      {% for img in hashtag_caption_images %}
+        <div class="chart-card">
+          {% if using_live_data %}<img src="{{ img }}" alt="Hashtag and caption chart">{% else %}<img src="{% static 'insights_app/images/'|add:img %}" alt="Hashtag and caption chart">{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ================= MEDIA TYPE ================= -->
+  <section id="media_type" class="tab-section">
+    <div class="chart-grid">
+      {% for img in media_type_images %}
+        <div class="chart-card">
+          {% if using_live_data %}<img src="{{ img }}" alt="Media type chart">{% else %}<img src="{% static 'insights_app/images/'|add:img %}" alt="Media type chart">{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ================= AUTO INSIGHTS ================= -->
+  <section id="auto_insights" class="tab-section">
+    <div class="card">
+      <div class="section-head" style="margin-bottom:14px;">
+        <h2>Actionable Instagram Insights</h2>
+        <span class="badge badge-teal">Account Summary</span>
+      </div>
+      {% if insights %}
+        <ul class="insights-list">
+          {% for insight in insights %}
+            <li>{{ insight }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Connect your Instagram account and sync your data to see tailored insights from your posts.</p>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function showTab(id, btn) {
+    document.querySelectorAll('.tab-section').forEach(function (s) {
+      s.classList.remove('active');
+    });
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.classList.remove('active');
+    });
+    var section = document.getElementById(id);
+    if (section) section.classList.add('active');
+    if (btn) btn.classList.add('active');
+  }
+</script>
+{% endblock %}

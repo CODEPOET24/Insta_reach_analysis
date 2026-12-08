@@ -1,0 +1,94 @@
+{% extends "insights_app/base_app.html" %}
+{% load static %}
+
+{% block title %}Owl Voice Assistant · Instagram Insights{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Owl Voice Assistant</h1>
+      <p class="muted" style="margin-top:6px;">Conversational overview of your latest synced Instagram metrics.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn" href="{% url 'growth_coach' %}">Back to Growth Coach</a>
+    </div>
+  </div>
+
+  <form style="display:none">{% csrf_token %}</form>
+
+  {% if not brief_ready %}
+    <div class="alert alert-coral">{{ copilot_error }} <a href="{% url 'dashboard' %}">Go to dashboard</a></div>
+  {% else %}
+    <section class="coach-hero">
+      <div class="coach-hero-text">
+        <div class="coach-eyebrow">Personal Creator Assistant</div>
+        <h2>{{ greeting }}, {{ display_name }}.</h2>
+        <p class="coach-hero-sub">Tap Owl to hear your greeting and ask about your recent Reel, complete account analysis, or next steps.</p>
+        <div class="voice-controls" style="margin-top:16px;">
+          <button class="btn btn-primary btn-sm" id="recentBtn" type="button">Recent Reel brief</button>
+          <button class="btn btn-lavender btn-sm" id="fullBtn" type="button">Complete account analysis</button>
+          <button class="btn btn-sm" id="repeat" type="button">Repeat</button>
+          <button class="btn btn-destructive btn-sm" id="stop" type="button">Stop voice</button>
+        </div>
+      </div>
+
+      <div class="owl-area">
+        <button class="owl-btn is-idle" id="orb" type="button" aria-label="Start Owl voice assistant">
+          {% include "insights_app/partials/owl_mascot.html" %}
+        </button>
+        <div class="owl-caption" id="orbLabel">Tap Owl to speak</div>
+      </div>
+    </section>
+
+    <div class="card" style="margin-top:20px;">
+      <div class="voice-status" id="status">Standby · Analytics loaded</div>
+      <div class="voice-transcript" id="transcript" aria-live="polite">Your conversation with Owl will appear here.</div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if brief_ready %}
+<script>
+const endpoint="{% url 'copilot_chat' %}";
+const greetingText="{{ greeting|escapejs }}, {{ display_name|escapejs }}. A quick brief is ready for your recent reel you posted. Would you like to hear it?";
+const orb=document.getElementById('orb'),statusEl=document.getElementById('status'),transcript=document.getElementById('transcript'),orbLabel=document.getElementById('orbLabel');
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null,active=false,listening=false,speaking=false,processing=false,history=[],lastSpoken='',awaitingConfirm=false,micStream=null,retryTimer=null;
+function csrf(){return decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith('csrftoken='))?.split('=').slice(1).join('=')||'')}
+function setState(text,label,cls='is-idle'){statusEl.textContent=text;orbLabel.textContent=label;orb.classList.remove('is-idle','is-listening','is-speaking','is-thinking');orb.classList.add(cls||'is-idle')}
+function chooseVoice(){if(!('speechSynthesis'in window))return null;const voices=speechSynthesis.getVoices();const femaleHints=/female|samantha|victoria|karen|moira|tessa|veena|heera|zira|aria|jenny|sara|priya|neerja|google हिन्दी|google hindi/i;return voices.find(v=>femaleHints.test(v.name))||voices.find(v=>/^en-IN/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang))||voices[0]||null}
+function speechSafeText(value){return String(value||'').replace(/```[\s\S]*?```/g,' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()}
+function speak(text,onEnd){const clean=speechSafeText(text);if(!('speechSynthesis'in window)){transcript.textContent=clean;setState('Voice output unavailable','Voice unavailable','is-idle');if(onEnd)onEnd();return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(clean);utterance.lang='en-IN';utterance.rate=.94;utterance.pitch=1.05;const voice=chooseVoice();if(voice)utterance.voice=voice;utterance.onstart=()=>{speaking=true;setState('Owl is speaking','Speaking','is-speaking')};utterance.onend=()=>{speaking=false;if(onEnd)onEnd()};utterance.onerror=()=>{speaking=false;if(onEnd)onEnd()};speechSynthesis.speak(utterance)}
+function recentReelPrompt(){return 'Give me a quick brief of my most recent Reel you posted.'}
+function briefingText(){return 'Give me a spoken, conversational briefing of my latest Instagram account performance. Start with the overall account insights and key metrics available. Then identify my most performed Reel from the synced data and explain every available insight for that Reel: reach, views if available, likes, comments, shares, saves, total interactions, average and total watch time, skip rate and three-second hold if available, plus its caption or date when useful. Clearly say which metrics are unavailable. Compare it with my average post reach, explain what seems to be working without claiming unsupported causes, and finish with the three most useful actions I should take next. Speak naturally as a concise but complete voice briefing.'}
+async function ask(text,display=''){if(processing)return;processing=true;const shown=display||text;transcript.textContent='You: '+speechSafeText(shown);setState('Owl is thinking','Thinking','is-thinking');try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({message:text,history:history.slice(-4)})});const data=await response.json();if(!response.ok){throw new Error(data.error||'Owl could not complete that request.');}const answer=speechSafeText(data.answer);lastSpoken=answer;history.push({role:'user',content:shown},{role:'assistant',content:answer});history=history.slice(-4);transcript.textContent='You: '+speechSafeText(shown)+'\n\nOwl: '+answer;speak(answer,()=>{processing=false;if(active&&recognition){recognition.__allowRestart=true;startListening()}})}catch(err){processing=false;transcript.textContent=err.message;setState('Connection needs attention','Try again','is-idle');if(active)startListening()}}
+function handleSpoken(heard){const lower=heard.toLowerCase().trim();if(/\b(complete|full|whole|entire|overall)\b.*\b(account|stats|analysis|brief|briefing)\b/.test(lower)){awaitingConfirm=false;ask(briefingText(),heard);return}if(awaitingConfirm&&/^(yes|yeah|yep|sure|okay|ok|please|go ahead|tell me|hear it|recent reel)\b/.test(lower)){awaitingConfirm=false;ask(recentReelPrompt(),heard);return}awaitingConfirm=false;ask(heard,heard)}
+function startListening(){if(!active||!recognition||speaking||processing||listening)return;try{recognition.start();listening=true;setState('Listening · Speak now','Listening','is-listening')}catch(e){listening=false}}
+function stop(){active=false;listening=false;speaking=false;awaitingConfirm=false;if(retryTimer)clearTimeout(retryTimer);if(recognition){try{recognition.stop()}catch(e){}}if('speechSynthesis'in window)speechSynthesis.cancel();if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}setState('Standby','Tap Owl to speak','is-idle')}
+async function begin(){
+  if(processing)return;
+  if(!active){
+    active=true;
+    if(Recognition&&!recognition){
+      recognition=new Recognition();recognition.lang='en-IN';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.continuous=false;
+      recognition.onresult=e=>{listening=false;const heard=e.results?.[0]?.[0]?.transcript?.trim();if(heard){if('speechSynthesis'in window)speechSynthesis.cancel();handleSpoken(heard)}};
+      recognition.onerror=e=>{listening=false;if(!active||e.error==='no-speech'||e.error==='aborted')return;setState('Microphone issue: '+e.error,'Check mic','is-idle')};
+      recognition.onend=()=>{listening=false;if(active&&!speaking&&!processing&&recognition.__allowRestart){recognition.__allowRestart=false;retryTimer=setTimeout(startListening,500)}};
+    }
+    if(Recognition&&navigator.mediaDevices?.getUserMedia){try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){}}
+    awaitingConfirm=true;lastSpoken=greetingText;transcript.textContent='Owl: '+greetingText;
+    speak(greetingText,()=>{if(active&&recognition)startListening()});
+  }else{
+    if(speaking&&'speechSynthesis'in window){speechSynthesis.cancel();speaking=false}
+    if(!processing)startListening();
+  }
+}
+orb.addEventListener('click',begin);
+document.getElementById('stop').addEventListener('click',stop);
+document.getElementById('repeat').addEventListener('click',()=>{if(processing)return;if(!active)active=true;const t=lastSpoken||greetingText;transcript.textContent='Owl: '+t;speak(t,()=>{if(active&&recognition)startListening()})});
+document.getElementById('recentBtn').addEventListener('click',()=>{active=true;awaitingConfirm=false;ask(recentReelPrompt(),'Recent Reel brief')});
+document.getElementById('fullBtn').addEventListener('click',()=>{active=true;awaitingConfirm=false;ask(briefingText(),'Complete account analysis')});
+</script>
+{% endif %}
+{% endblock %}

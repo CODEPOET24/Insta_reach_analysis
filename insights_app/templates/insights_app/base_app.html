@@ -1,0 +1,138 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Instagram Insights{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'insights_app/css/calm_creator.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="mobile-topbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button type="button" class="btn btn-sm" id="sidebarToggleBtn" aria-label="Open navigation">
+        <svg class="lucide" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+      </button>
+      <span class="brand-name">Instagram Insights</span>
+    </div>
+    {% if instagram_connection %}
+      <span class="badge badge-sage">@{{ instagram_connection.instagram_username|default:instagram_connection.instagram_user_id }}</span>
+    {% endif %}
+  </div>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="app-layout">
+    <aside class="sidebar" id="appSidebar" aria-label="Primary navigation">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16l4-4 4 4 6-6"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">Creator Insights</div>
+          <div class="brand-sub">Instagram Analytics</div>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="Main sections">
+        <div class="nav-section-title">Workspace</div>
+        <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
+          <svg class="lucide" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-link nav-ai {% if request.resolver_match.url_name == 'growth_coach' %}active{% endif %}" href="{% url 'growth_coach' %}">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+          <span>AI Growth Coach</span>
+        </a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'instagram_setup' %}active{% endif %}" href="{% url 'instagram_setup' %}">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+          <span>Setup / Diagnostics</span>
+        </a>
+      </nav>
+
+      {% block sidebar_extra %}{% endblock %}
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-footer">
+        <div class="nav-section-title" style="padding-bottom:2px">Account</div>
+        <div class="account-pill">
+          {% if instagram_connection %}
+            <strong>@{{ instagram_connection.instagram_username|default:instagram_connection.instagram_user_id }}</strong>
+            <span>Instagram connected</span>
+          {% else %}
+            <strong>{{ request.user.get_username }}</strong>
+            <span>No Instagram account connected</span>
+          {% endif %}
+        </div>
+
+        <a class="nav-link" href="{% url 'instagram_connect' %}">
+          <svg class="lucide" viewBox="0 0 24 24"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+          <span>{% if instagram_connection %}Reconnect Instagram{% else %}Connect Instagram{% endif %}</span>
+        </a>
+
+        {% if instagram_connection %}
+        <form method="post" action="{% url 'instagram_sync' %}" style="margin:0">
+          {% csrf_token %}
+          <button type="submit" class="nav-link">
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Sync Instagram Data</span>
+          </button>
+        </form>
+        <form method="post" action="{% url 'instagram_disconnect' %}" style="margin:0" onsubmit="return confirm('Disconnect this Instagram account from the analytics application? Your site login will stay active.');">
+          {% csrf_token %}
+          <button type="submit" class="nav-link nav-danger">
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M18.36 6.64A9 9 0 0 1 20.77 15"/><path d="M6.16 6.16a9 9 0 1 0 12.68 12.68"/><path d="M12 2v4"/><path d="m2 2 20 20"/></svg>
+            <span>Disconnect Instagram</span>
+          </button>
+        </form>
+        {% endif %}
+
+        <form method="post" action="{% url 'logout' %}" style="margin:0">
+          {% csrf_token %}
+          <button type="submit" class="nav-link">
+            <svg class="lucide" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>Logout</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div class="container-max">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // Force reload if restored from browser bfcache (prevents stale authenticated views after logout).
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+          window.location.reload();
+        }
+      });
+
+      var sidebar = document.getElementById('appSidebar');
+      var backdrop = document.getElementById('sidebarBackdrop');
+      var toggle = document.getElementById('sidebarToggleBtn');
+      if (toggle && sidebar && backdrop) {
+        toggle.addEventListener('click', function () {
+          sidebar.classList.toggle('open');
+          backdrop.classList.toggle('open');
+        });
+        backdrop.addEventListener('click', function () {
+          sidebar.classList.remove('open');
+          backdrop.classList.remove('open');
+        });
+      }
+    })();
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

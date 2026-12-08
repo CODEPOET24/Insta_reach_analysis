@@ -1,0 +1,155 @@
+# Meta / Instagram integration setup
+
+This project uses Meta's official Instagram Login flow for Instagram Professional accounts. The application never asks the user for their Instagram password; the user authorizes the application on Instagram/Meta and Django stores only the returned OAuth token in encrypted form.
+
+## 1. Create a Meta developer app
+
+Create/configure the Instagram API with Instagram Login / Business Login use case in Meta's developer dashboard.
+
+Request only the permissions required by this analytics application:
+
+- `instagram_business_basic`
+- `instagram_business_manage_insights`
+
+Production permission/review requirements depend on your app configuration and use case. Do not assume local developer access automatically grants production users.
+
+## 2. Configure OAuth
+
+Local redirect URI:
+
+`https://127.0.0.1:8000/instagram/callback/`
+
+Production redirect URI example:
+
+`https://YOUR_DOMAIN/instagram/callback/`
+
+The URI must exactly match the Meta configuration.
+
+## 3. Configure Business Login callbacks
+
+Add these production URLs in the Instagram Business Login settings:
+
+- **OAuth redirect URI:** `https://YOUR_DOMAIN/instagram/callback/`
+- **Webhook callback URL:** `https://YOUR_DOMAIN/instagram/webhook/`
+- **Deauthorize callback URL:** `https://YOUR_DOMAIN/instagram/deauthorize/`
+- **Data deletion request URL:** `https://YOUR_DOMAIN/instagram/data-deletion/`
+
+The current code handles Meta signed requests for deauthorization and data deletion. The data deletion response includes a confirmation code and status URL.
+
+For webhook verification, put a random value in:
+
+`INSTAGRAM_WEBHOOK_VERIFY_TOKEN=<random-secret>`
+
+and use the same value when Meta asks for the webhook Verify Token.
+
+## 4. Create `.env`
+
+Copy `.env.example` to `.env` and fill in:
+
+```text
+SECRET_KEY=<long-random-django-secret>
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+INSTAGRAM_APP_ID=<instagram-app-id>
+INSTAGRAM_APP_SECRET=<instagram-app-secret>
+INSTAGRAM_REDIRECT_URI=https://127.0.0.1:8000/instagram/callback/
+INSTAGRAM_GRAPH_API_VERSION=v26.0
+INSTAGRAM_SCOPES=instagram_business_basic,instagram_business_manage_insights
+INSTAGRAM_WEBHOOK_VERIFY_TOKEN=<random-webhook-verification-string>
+INSTAGRAM_SYNC_INTERVAL_SECONDS=300
+INSTAGRAM_SYNC_LEASE_SECONDS=900
+INSTAGRAM_TOKEN_REFRESH_THRESHOLD_SECONDS=604800
+INSTAGRAM_INSIGHTS_LOOKBACK_DAYS=90
+INSTAGRAM_CACHE_TTL_SECONDS=3600
+INSTAGRAM_LOGOUT_CACHE_TTL_SECONDS=900
+```
+
+Never commit `.env` to Git.
+
+## 5. Install and migrate
+
+```powershell
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py check
+```
+
+## 6. Run locally
+
+```powershell
+python manage.py runserver
+```
+
+Open:
+
+`https://127.0.0.1:8000/`
+
+Log into your application, choose **Connect Instagram**, and complete Instagram/Meta authorization.
+
+## 7. Data flow
+
+After successful OAuth:
+
+1. The token is encrypted and stored.
+2. The token is refreshed when it approaches expiry.
+3. Media and available insights are fetched from Meta.
+4. Unsupported individual metrics are recorded as warnings rather than aborting the entire sync.
+5. The data is normalized into the project's live CSV schema.
+6. Dynamic charts/analytics are written to a private per-user cache.
+7. The dashboard switches to that live cache while it is fresh.
+
+## 8. Logout vs disconnect
+
+**Logout** only ends the Django web session. It does not revoke Instagram authorization. The existing cache is given a shorter TTL.
+
+**Disconnect Instagram** removes the local token, connection record, and cache. This is a local application disconnect; Meta's own deauthorization callback is a separate event handled by the app.
+
+## 9. Scheduled sync
+
+Run periodically:
+
+```powershell
+python manage.py sync_instagram_accounts
+```
+
+For only webhook-triggered/manual pending accounts:
+
+```powershell
+python manage.py sync_instagram_accounts --pending-only
+```
+
+For an administrative full refresh:
+
+```powershell
+python manage.py sync_instagram_accounts --force
+```
+
+Clean expired cache and old deletion-status records:
+
+```powershell
+python manage.py cleanup_instagram_cache
+```
+
+## 10. Privacy/production
+
+The application includes `/privacy/` as a template page. Replace it with your final legal/privacy policy before production. Meta's current developer policy emphasizes security, user-requested deletion, and a clear deletion path.
+
+## Stage 4: verify your configuration before the first real-account test
+
+After filling `.env`, sign in to the Django site and open **Setup / Diagnostics** on the dashboard.
+
+You can also run:
+
+```powershell
+python manage.py instagram_health_check
+```
+
+After you connect a real Instagram Professional account, run:
+
+```powershell
+python manage.py instagram_health_check --live
+```
+
+The live check makes one profile request with the stored encrypted token. It never prints the token or App Secret.
+
+The dashboard's **Setup / Diagnostics** page also shows the exact callback URLs generated by your current hostname and the metric-compatibility report produced by the last sync. This is important because the prototype's seeded CSV contains legacy fields and not every historical field is guaranteed to be available from the current API.
